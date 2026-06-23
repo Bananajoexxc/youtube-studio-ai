@@ -255,6 +255,219 @@ export const V3_TAG_PALETTES: Record<string, string> = {
 };
 
 /**
+ * NARRATION PHYSICS — per-archetype delivery doctrine: what the voice must BE
+ * (casting spec) and how it must MOVE (speed / stability / style / tag
+ * density / sentence air). The operator's voice law (2026-06-13): stoic =
+ * deep dark male, slow; finance = energetic-or-smooth male, faster; social
+ * chaos = younger female, fast; meditation/gratitude = calm controlled
+ * professional mature female, slow — extended to every archetype.
+ *
+ * Knobs (verified live on eleven_v3 2026-06-13): voice_settings.speed
+ * 0.7-1.2 WORKS on v3 (also maps to Fish prosody.speed); stability is
+ * DISCRETE on v3 (0.0 creative / 0.5 natural / 1.0 robust); style accepted.
+ * Consumed by voicecraft (casting + render) and narration_tts (defaults).
+ */
+export interface NarrationPhysics {
+  /** Casting spec — matched against profiled voice cards, judged on real audio. */
+  cast: {
+    gender: "male" | "female" | "any";
+    age: "young" | "middle_aged" | "old" | "any";
+    /** Required accent family (vendor-label match), e.g. "american" — a labeled mismatch disqualifies at prefilter. */
+    accent?: string;
+    /** The REQUIRED sound, judge-facing. */
+    character: string;
+  };
+  /** Speaking-rate multiplier (eleven voice_settings.speed AND Fish prosody.speed). */
+  speed: number;
+  /** v3 stability: 0.0 creative | 0.5 natural | 1.0 robust. */
+  stability: 0 | 0.5 | 1;
+  /** Style exaggeration 0..1 — keep low; raises instability and latency. */
+  style?: number;
+  /** How densely the writer may deploy the archetype's V3 tag palette. */
+  tagDensity: "none" | "sparse" | "moderate" | "rich";
+  /** Default silence between sentences (sec) — the archetype's air. */
+  sentenceGap: number;
+}
+
+export const NARRATION_PHYSICS: Record<string, NarrationPhysics> = {
+  "quiet-mentor": {
+    cast: { gender: "male", age: "middle_aged", accent: "american", character: "VERY deep, dark, low-register male — the deepest credible voice available; unhurried gravel, intimate quiet authority. NEUTRAL AMERICAN accent ONLY: a British or any regional accent DISQUALIFIES regardless of quality. Never bright, never hurried" },
+    speed: 0.95, stability: 1, tagDensity: "sparse", sentenceGap: 0.9,
+  },
+  "teacher-advisor": {
+    cast: { gender: "male", age: "middle_aged", character: "confident male money-teacher: either crisp energetic tenor or smooth low-key trust — clear diction, zero hype-shout" },
+    speed: 1.1, stability: 0.5, tagDensity: "sparse", sentenceGap: 0.35,
+  },
+  "chaos-commentator": {
+    cast: { gender: "female", age: "young", character: "younger female, bright and quick, sassy receipts-energy; incredulous but articulate" },
+    speed: 1.15, stability: 0.5, style: 0.3, tagDensity: "rich", sentenceGap: 0.22,
+  },
+  "gentle-guide": {
+    cast: { gender: "female", age: "middle_aged", character: "calm, controlled, professional mature female; warm low register, slow even breath — the voice IS the product" },
+    speed: 0.85, stability: 1, tagDensity: "moderate", sentenceGap: 1.25,
+  },
+  "narrator-teacher": {
+    cast: { gender: "male", age: "middle_aged", character: "warm storyteller baritone with teacherly clarity; cinematic but never breathless" },
+    speed: 1.0, stability: 0.5, tagDensity: "moderate", sentenceGap: 0.55,
+  },
+  investigator: {
+    cast: { gender: "male", age: "middle_aged", character: "low, controlled, deliberate; evidence-exhibit calm with an unsettling edge" },
+    speed: 0.97, stability: 1, tagDensity: "sparse", sentenceGap: 0.7,
+  },
+  "calm-analyst": {
+    cast: { gender: "any", age: "middle_aged", character: "neutral, clinical, measured; unsettling precisely because it stays flat" },
+    speed: 1.0, stability: 1, tagDensity: "sparse", sentenceGap: 0.6,
+  },
+  "insider-explainer": {
+    cast: { gender: "any", age: "young", character: "bright, current, engaged senior-engineer energy; demystifies at speed without gabbling" },
+    speed: 1.1, stability: 0.5, tagDensity: "sparse", sentenceGap: 0.3,
+  },
+  "trusted-explainer": {
+    cast: { gender: "any", age: "middle_aged", character: "warm clinical credibility; precise, kind, zero fear-mongering" },
+    speed: 1.05, stability: 0.5, tagDensity: "sparse", sentenceGap: 0.45,
+  },
+  "enthusiast-critic": {
+    cast: { gender: "male", age: "middle_aged", character: "film-literate fan with verdicts: lively, conversational, affectionately sharp" },
+    speed: 1.1, stability: 0.5, style: 0.25, tagDensity: "moderate", sentenceGap: 0.35,
+  },
+  "operator-mentor": {
+    cast: { gender: "male", age: "middle_aged", character: "confident operator who has run things: direct, case-driven, numbers land like decisions" },
+    speed: 1.08, stability: 0.5, tagDensity: "sparse", sentenceGap: 0.4,
+  },
+  igniter: {
+    cast: { gender: "male", age: "middle_aged", character: "driving, rhythmic second-person push; raises the pulse without shouting" },
+    speed: 1.1, stability: 0.5, style: 0.3, tagDensity: "moderate", sentenceGap: 0.3,
+  },
+  teacher: {
+    cast: { gender: "any", age: "middle_aged", character: "clear, friendly, visibly delighted by the subject; one idea at a time" },
+    speed: 1.05, stability: 0.5, tagDensity: "sparse", sentenceGap: 0.45,
+  },
+  dramatist: {
+    cast: { gender: "any", age: "middle_aged", character: "rich expressive narrative command: scene, tension, reveal — emotion in concrete detail" },
+    speed: 1.0, stability: 0.5, style: 0.35, tagDensity: "moderate", sentenceGap: 0.6,
+  },
+};
+
+/** Default physics when no archetype resolves — measured documentary neutral. */
+export const DEFAULT_NARRATION_PHYSICS: NarrationPhysics = {
+  cast: { gender: "any", age: "middle_aged", character: "warm, clear, documentary-grade narrator" },
+  speed: 1.05, stability: 0.5, tagDensity: "sparse", sentenceGap: 0.55,
+};
+
+/** Resolve the narration physics for a niche (via its voice archetype). */
+export function narrationPhysicsFor(niche?: string): NarrationPhysics & { archetype: string } {
+  const doctrine = resolveVoiceDoctrine(niche);
+  const key = doctrine?.voice ?? "";
+  const phys = NARRATION_PHYSICS[key];
+  return phys ? { ...phys, archetype: key } : { ...DEFAULT_NARRATION_PHYSICS, archetype: key || "default" };
+}
+
+/**
+ * FOOTAGE DOCTRINE — what each kind of channel NEEDS from its b-roll beyond the
+ * subject: MOTION character and camera energy. A calm stoic/meditation channel
+ * needs slow, steady, locked-off or gently-drifting shots — NOT shaky handheld
+ * or fast drone/aerial sweeps (which 4K stock is heavily skewed toward, since
+ * that's what gets shot in 4K). A chaos/hype channel wants the opposite. Used
+ * by footagecraft to (a) bias the search queries and (b) gate each clip on a
+ * deterministic motion score, so footage matches the channel's pace, not just
+ * its topic. `maxMotion` is the ceiling on the avg low-res inter-frame luma
+ * difference (ffmpeg tblend-difference YAVG): calm ≈ low, dynamic ≈ high.
+ */
+export interface FootageDoctrine {
+  /** Desired energy: calm (slow/static) | moderate (cinematic-steady) | dynamic (fast/energetic). */
+  motion: "calm" | "moderate" | "dynamic";
+  /** Motion-score ceiling (avg inter-frame luma diff). Clips above it are rejected. */
+  maxMotion: number;
+  /** Terms to weave into queries (the desired look/movement). */
+  prefer: string[];
+  /** Terms to keep OUT of queries AND scenes the gate rejects (wrong energy). */
+  avoid: string[];
+}
+
+const CALM_AVOID = ["drone", "aerial", "fast", "timelapse", "hyperlapse", "fast-paced", "whip pan", "action", "racing", "shaky", "handheld chase", "frenetic", "speeding"];
+const CALM_PREFER = ["slow motion", "static shot", "locked off", "gentle drift", "still", "calm", "slow", "tranquil"];
+
+export const FOOTAGE_DOCTRINE: Record<string, FootageDoctrine> = {
+  "quiet-mentor":   { motion: "calm",     maxMotion: 6.0,  prefer: CALM_PREFER,                                         avoid: CALM_AVOID },
+  "gentle-guide":   { motion: "calm",     maxMotion: 5.0,  prefer: ["very slow", "still water", "gentle drift", "soft light", "locked off", "slow motion"], avoid: CALM_AVOID },
+  "narrator-teacher":{ motion: "moderate", maxMotion: 9.0,  prefer: ["cinematic", "slow push in", "sweeping but steady", "epic landscape"], avoid: ["shaky", "whip pan", "frenetic", "fast cut"] },
+  "investigator":   { motion: "calm",     maxMotion: 6.5,  prefer: ["slow", "static", "moody", "locked off", "dim"],    avoid: CALM_AVOID },
+  "calm-analyst":   { motion: "calm",     maxMotion: 6.5,  prefer: ["slow", "clinical", "steady", "static"],            avoid: CALM_AVOID },
+  "teacher-advisor":{ motion: "moderate", maxMotion: 9.5,  prefer: ["clean", "steady", "modern", "bright but calm"],    avoid: ["shaky", "frenetic", "whip pan"] },
+  "trusted-explainer":{ motion: "moderate", maxMotion: 9.0, prefer: ["clean", "steady", "clinical", "calm"],            avoid: ["shaky", "frenetic"] },
+  "insider-explainer":{ motion: "moderate", maxMotion: 11.0, prefer: ["modern", "sharp", "dynamic but steady", "tech"], avoid: ["shaky"] },
+  "enthusiast-critic":{ motion: "moderate", maxMotion: 11.0, prefer: ["cinematic", "lively", "stylish"],               avoid: ["shaky", "amateur"] },
+  "operator-mentor":{ motion: "moderate", maxMotion: 10.0, prefer: ["clean", "professional", "steady"],                avoid: ["shaky"] },
+  "chaos-commentator":{ motion: "dynamic", maxMotion: 99.0, prefer: ["fast", "energetic", "punchy", "dynamic"],        avoid: [] },
+  "igniter":        { motion: "dynamic",  maxMotion: 99.0, prefer: ["intense", "fast", "powerful", "dynamic"],         avoid: [] },
+  "dramatist":      { motion: "moderate", maxMotion: 10.0, prefer: ["cinematic", "dramatic", "atmospheric"],           avoid: ["shaky amateur"] },
+  "teacher":        { motion: "moderate", maxMotion: 9.5,  prefer: ["clear", "clean", "steady", "bright"],             avoid: ["shaky"] },
+};
+
+/** Measured-neutral default when no archetype resolves. */
+export const DEFAULT_FOOTAGE_DOCTRINE: FootageDoctrine = {
+  motion: "moderate", maxMotion: 10.0, prefer: ["cinematic", "steady"], avoid: ["shaky", "frenetic"],
+};
+
+/** Resolve the footage doctrine for a niche (via its voice archetype). */
+export function footageDoctrineFor(niche?: string): FootageDoctrine & { archetype: string } {
+  const key = resolveVoiceDoctrine(niche)?.voice ?? "";
+  const d = FOOTAGE_DOCTRINE[key];
+  return d ? { ...d, archetype: key } : { ...DEFAULT_FOOTAGE_DOCTRINE, archetype: key || "default" };
+}
+
+/**
+ * CINEMATIC DOCTRINE — how a GENERATED-cinematic channel (cinecraft) should
+ * LOOK and move: the visual style/medium, the grade, the camera grammar, and
+ * the edit pace. Lets the character-video engine adapt across the full range of
+ * channels (gritty true-crime vs epic history vs stylized fantasy vs clean
+ * explainer) instead of assuming photoreal period-drama. Resolved per niche via
+ * the voice archetype; the brief can override any field.
+ */
+export interface CinematicDoctrine {
+  /** Visual medium/style, e.g. "photoreal cinematic", "2D anime", "3D animated", "graphic-novel ink". */
+  style: string;
+  /** Grade / lighting / atmosphere. */
+  look: string;
+  /** Camera-language tendencies (movement + framing the director favors). */
+  cameraGrammar: string;
+  /** Shot/edit energy. */
+  pace: "slow" | "measured" | "dynamic";
+}
+
+export const CINEMATIC_DOCTRINE: Record<string, CinematicDoctrine> = {
+  investigator:        { style: "photoreal cinematic", look: "dark gritty high-contrast noir, cold desaturated, deep shadow", cameraGrammar: "slow push-ins, locked-off tension, evidentiary close-ups", pace: "slow" },
+  "chaos-commentator": { style: "photoreal cinematic with bold graphic overlays", look: "punchy saturated, harsh flash, tabloid energy", cameraGrammar: "fast whip-pans, snap zooms, handheld", pace: "dynamic" },
+  "narrator-teacher":  { style: "photoreal cinematic", look: "epic warm tungsten, painterly volumetric light, period-accurate", cameraGrammar: "sweeping crane + slow dolly, wide establishing then push-in", pace: "measured" },
+  "calm-analyst":      { style: "photoreal cinematic, restrained", look: "clean cold clinical, controlled contrast", cameraGrammar: "static + slow precise moves", pace: "slow" },
+  "quiet-mentor":      { style: "photoreal cinematic, minimal", look: "moody chiaroscuro, candlelit warmth, sparse", cameraGrammar: "slow drift, intimate framing, stillness", pace: "slow" },
+  "teacher-advisor":   { style: "clean photoreal or light 3D", look: "bright credible, modern, soft contrast", cameraGrammar: "steady dolly, clear medium shots, simple inserts", pace: "measured" },
+  "trusted-explainer": { style: "clean photoreal or light 3D", look: "warm clinical, friendly, even light", cameraGrammar: "steady, clear, calm", pace: "measured" },
+  "insider-explainer": { style: "sleek 3D / photoreal tech", look: "sharp modern, cool accent light, glassy", cameraGrammar: "smooth gimbal, parallax reveals, macro detail", pace: "dynamic" },
+  "enthusiast-critic": { style: "photoreal cinematic", look: "stylish lively, rich contrast", cameraGrammar: "expressive moves, cut-on-action", pace: "dynamic" },
+  "operator-mentor":   { style: "clean photoreal", look: "professional, confident, even", cameraGrammar: "steady, decisive framing", pace: "measured" },
+  igniter:             { style: "photoreal cinematic, heightened", look: "intense, high-contrast, dramatic rim light", cameraGrammar: "driving push-ins, low angles, energy", pace: "dynamic" },
+  dramatist:           { style: "photoreal or painterly cinematic", look: "atmospheric, emotional, rich shadow", cameraGrammar: "scene-led blocking, reveal-timed moves", pace: "measured" },
+  teacher:             { style: "clean photoreal or 3D animated", look: "bright clear delighted, inviting", cameraGrammar: "clear medium shots, gentle moves, demonstrative inserts", pace: "measured" },
+  "gentle-guide":      { style: "soft photoreal or painterly", look: "serene, warm, diffuse, dreamlike", cameraGrammar: "very slow drift, wide calm framing", pace: "slow" },
+};
+
+/** Measured photoreal default when no archetype resolves. */
+export const DEFAULT_CINEMATIC_DOCTRINE: CinematicDoctrine = {
+  style: "photoreal cinematic",
+  look: "rich cinematic grade, motivated lighting, shallow depth of field",
+  cameraGrammar: "wide establishing then a slow push-in, steady moves",
+  pace: "measured",
+};
+
+/** Resolve the cinematic doctrine for a niche (via its voice archetype). */
+export function cinematicDoctrineFor(niche?: string): CinematicDoctrine & { archetype: string } {
+  const key = resolveVoiceDoctrine(niche)?.voice ?? "";
+  const d = CINEMATIC_DOCTRINE[key];
+  return d ? { ...d, archetype: key } : { ...DEFAULT_CINEMATIC_DOCTRINE, archetype: key || "default" };
+}
+
+/**
  * GOLDEN_MODULES — the golden template, module by module, as shown on the
  * studio's "Golden Pipeline" tab. One entry per module of the spine with the
  * honest story of HOW it works and which gates protect it. `status: "golden"`
@@ -294,16 +507,38 @@ export const GOLDEN_MODULES: GoldenModule[] = [
     status: "golden",
   },
   {
+    key: "quiz",
+    stage: "visual",
+    title: "Quiz — Quizcraft (standalone multi-type quiz-channel engine)",
+    engine:
+      "Quizcraft — a deterministic, capability-driven QUIZ-CHANNEL engine (Remotion). One shared timeline + cloud render + experience layer (music bed, ffmpeg SFX, particles, tactile countdown, kinetic text, wipe transitions); standalone capabilities — flag-guess · music-guess (PD-classical) · common-knowledge trivia (+image) · extensible — each just a dataset + a small module. Fully copyright-safe content.",
+    how:
+      "A self-contained quiz format engine: a shared timeline + cloud-render core plus pluggable CAPABILITIES that each supply the question data + style. FLAG-guess shows a CC0 flag and reveals the country, tiered EASY→IMPOSSIBLE behind a depleting timer; MUSIC-guess plays a soundtrack clip for N seconds behind a glowing countdown ring, then reveals the movie poster + title (audio composited natively via Remotion <Audio> with a fade at the reveal). Answers are DETERMINISTIC — pulled from a bundled dataset (countries / films) and deduped by key — so there is nothing to hallucinate (the reference flag video even repeats Armenia & Austria; a dataset build can't). Renders 16:9 in the Trigger image to R2 via an ISOLATED Remotion bundle (immune to sibling comps). A new quiz type = a new capability against the same engine + composition.",
+    gates: [
+      "deterministic dataset answer (no LLM in the answer path)",
+      "dedupe by key",
+      "per-capability timing + layout spec",
+      "isolated Remotion bundle",
+    ],
+    status: "golden",
+  },
+  {
     key: "topic-intel",
     stage: "intel",
-    title: "Topic Intel",
-    engine: "Self-hosted outlier intel + competitor research + learning-weighted topic_select",
+    title: "Topic Intel — Topicraft",
+    engine: "Topicraft — evidence-cited topic BETS (outlier bank + Reddit + autocomplete + competitor gaps), judge-gated portfolio",
     how:
-      "Scrapes the niche's outlier videos and competitor uploads into a free self-hosted databank, blends " +
-      "the analytics learning loop's weights, and picks fresh topics inside the channel identity (topic " +
-      "pool, banned words) while avoiding everything already done or planned.",
-    gates: ["dedupe vs done + planned topics", "identity constraints"],
-    status: "active",
+      "Topics are placed as BETS, not ideas: one Pro call writes a hero/hub/help portfolio where every " +
+      "candidate is a complete promise unit (topic + angle + provisional title + thumbnail moment + hook " +
+      "promise) and must CITE the real signal it rides — a cached outlier scan, a live Reddit discussion, " +
+      "a real autocomplete query, or a competitor gap. A deterministic lint verifies every citation " +
+      "against the supplied evidence, dedupes semantically vs everything done or planned (embeddings + " +
+      "token overlap), and runs each provisional title through metacraft's title lint. A judge gates " +
+      "demand/freshness/fit/packageability ≥7; winners ship with a judged bench and warm-start the " +
+      "metadata, thumbnail and hook engines downstream. Two LLM calls per slate; loud failure; " +
+      "quota-immune outlier reads.",
+    gates: ["evidence citation verified vs real signals", "semantic dedupe vs done + planned", "metacraft title lint on every bet", "demand / freshness / fit / packageability ≥ 7", "banned words / stale years"],
+    status: "golden",
   },
   {
     key: "show-bible",
@@ -351,25 +586,111 @@ export const GOLDEN_MODULES: GoldenModule[] = [
   {
     key: "narration",
     stage: "voice",
-    title: "Narration",
-    engine: "Tiered TTS per niche (Fish w/ prosody control)",
+    title: "Narration — Voicecraft",
+    engine: "Voicecraft — profiled voice bank + archetype casting law + narration physics + audio-judged cold open (ElevenLabs v3 / Fish)",
     how:
-      "Voice is the #1 retention factor: per-niche voice mapping, prosody/speed control, and word-level " +
-      "timing that the caption and assembly stages consume downstream. No silent fallback voice — a dead " +
-      "provider fails loud.",
-    gates: ["duration sanity", "loud failure (no fallback voice)"],
-    status: "active",
+      "The operator's real ElevenLabs voices are LISTENED to by an audio model and distilled into profiled " +
+      "voice cards (gender / age-feel / register / pace / energy / texture / best-fit archetypes) in a Convex " +
+      "bank. Casting is law, not vibes: each archetype carries a casting spec (stoic = deep dark male, slow; " +
+      "finance = energetic-or-smooth male, faster; social chaos = younger female, fast; meditation = calm " +
+      "professional mature female, slow) that prefilters the bank deterministically before the judge AUDITIONS " +
+      "the top cards on their real audio and gates the winner ≥7 — no fit fails loud with voice-library " +
+      "candidates to add. Delivery rides NARRATION_PHYSICS: per-archetype speaking rate (v3 voice_settings." +
+      "speed, verified live), v3 stability, style, tag density and sentence air. Before every full-script " +
+      "spend a cold-open probe is rendered once and judged on register / pace / tag performance / cleanliness " +
+      "≥7 with one seed-bumped retry — a wrong cast dies in ~250 characters, not after the whole paid render.",
+    gates: ["casting spec prefilter (gender / age / register law)", "audition judge ≥ 7 on real audio", "cold-open gate: register / pace / performance / clean ≥ 7", "loud failure (no fallback voice)"],
+    status: "golden",
   },
   {
     key: "visuals",
     stage: "visual",
     title: "Visuals",
-    engine: "Family-swapped: stock footage / entity imagery / flux keyframes / boomerang loops",
+    engine: "Family-swapped: FOOTAGECRAFT standalone stock engine (federated Pexels + Pixabay, 4K-ONLY, concurrent) / entity imagery / flux keyframes / boomerang loops",
     how:
-      "The family delta picks the visual engine per channel: curated stock + entity imagery for narrated " +
+      "The family delta picks the visual engine per channel: federated stock + entity imagery for narrated " +
       "essays, generated keyframes + image-to-video for cinematic families, seamless boomerang loops + " +
-      "Topaz upscale for lofi. Style DNA grounds every query and prompt.",
-    gates: ["per-artifact qa_visual", "coverage contract vs cut sheet"],
+      "Topaz upscale for lofi. Stock now fans out across every configured provider in parallel and pulls the " +
+      "highest-resolution file each offers (up to UHD) so the 1080p canvas downscales crisply and Ken-Burns " +
+      "push-ins stay sharp. A multi-frame relevance gate samples start / middle / end of each candidate and " +
+      "rejects the clip if ANY frame drifts off-theme or shows a watermark, logo or burned-in caption. Style " +
+      "DNA grounds every query and prompt; a cross-video ledger keeps footage unique between uploads. The stock " +
+      "engine is the standalone src/lib/footagecraft.ts module (channel+topic-aware query-gen, concurrent download + " +
+      "gate, cloud-worker temp -> R2 only, never a dev box).",
+    gates: ["multi-frame relevance + watermark gate (>=7)", "per-artifact qa_visual", "coverage contract vs cut sheet", "cross-video dedup"],
+    status: "active",
+  },
+  {
+    key: "cinematic",
+    stage: "visual",
+    title: "Cinematic — Cinecraft",
+    engine: "Cinecraft — generated character/location-consistent cinematic shots (Nano Banana hero-anchor + Higgsfield Soul + Seedance/Kling i2v)",
+    how:
+      "The cinematic family GENERATES the screen instead of sourcing it — the Cipher / \"ago.\" true-crime / history look, " +
+      "where the same people, places and objects recur across many reconstructed shots. extractSubjects pulls the story's " +
+      "essential characters + recurring locations + key objects; each is designed into a Nano Banana reference sheet and " +
+      "becomes the ONE canonical anchor. A director pass scripts each beat with real camera grammar (move, lens, mood, " +
+      "transition) in the channel's CINEMATIC_DOCTRINE style. The consistency LAW: every keyframe is the subject's hero " +
+      "image as a DIRECT reference, the prompt leads with the identity lock and names the distinctive features (never a " +
+      "generic re-description — that's what made early renders \"four different people\"), a vision gate re-rolls drift, " +
+      "then Seedance/Kling animates the locked keyframe. Establishing + multi-subject shots supported; any style. Operator " +
+      "approves the hero before any Soul. Standalone src/lib/cinecraft.ts, visual-only (a pipeline adds audio + assembly).",
+    gates: ["hero-image identity anchor (not the soul)", "vision consistency gate \u2265 8 (re-roll on drift)", "per-kind lock: same person / place / object", "operator-approved hero before Soul"],
+    status: "golden",
+  },
+  {
+    key: "documotion",
+    stage: "visual",
+    title: "Documentary — Documotion",
+    engine: "Documotion — themeable documentary-collage motion engine (Remotion + Banana stills & typography + real OSM geo, narration-first planner, vision still-verifier)",
+    how:
+      "The motion-graphics family for narrated documentary and true-crime: archival sepia collage, a detective evidence-board " +
+      "with red string, a robbery-noir heist reconstruction — each a channel WORLD in one style registry. The planner is " +
+      "narration-first: it writes the voiceover as one coherent arc, then composes each beat from a CAPABILITY palette " +
+      "(parallax portrait, a real rendered geo_map from OSM streets and buildings, 2.5D depth-parallax camera-through-photo " +
+      "with rack focus, evidence board, object drop, a designed quote card). A style biases that mix, it never whitelists it, " +
+      "so new looks emerge from config. Every closing card is bespoke Nano Banana letterpress typography, not a web font. The " +
+      "LAW: all text, the red string and the pins are ENGINE OVERLAYS, never baked into an image. A still-verifier renders one " +
+      "frame per shot and a vision judge scores it, applying typed fixes until it passes. Standalone src/lib/documotion.ts, " +
+      "visual-only (a pipeline wraps narration, music, thumbnail and title around the body).",
+    gates: ["still-verifier type / cutout / composition / style / cohesion >= 7", "HARD legibility gate: no overlapping text (deterministic pass, self-corrects)", "text is an overlay, never baked into images", "narration-cue match + tonal label lint"],
+    status: "golden",
+  },
+  {
+    key: "motioncraft",
+    stage: "layer",
+    title: "Motion Graphics — Motioncraft",
+    engine:
+      "Motioncraft — an LLM reads the script, decides which beats earn a motion graphic, picks the best free tool per beat, and renders each (MapLibre · Remotion · Nano Banana · p5.js)",
+    how:
+      "A standalone motion layer for any narrated video. analyzeForMotion reads the whole script with the tool " +
+      "catalog and returns a short list of opportunities — it EARNS each graphic (3-6 per video, never one per line), " +
+      "routes every one to the best tool, and extracts the content. geo_map renders a real location from OSM streets " +
+      "in MapLibre with a gold target push-in; data_stats animates only the numbers the narration actually speaks, " +
+      "verbatim, in Remotion; hero_title renders a thumbnail-grade Nano Banana scene, lifts a depth-parallax cutout " +
+      "(Marigold + feathered alpha) and flies a camera through it in Remotion with a kinetic title overlaid — never " +
+      "baked in; generative paints a drifting intel-network background in p5.js. One tool contract (__ready / __dur / " +
+      "__frame / __settle) drives a single generic Playwright capture, so new tools plug in with zero rework. Clips are " +
+      "timed to each narration cue and per-clip failures stay isolated. Standalone src/lib/motioncraft.ts, visual-only.",
+    gates: ["the LLM earns each graphic (3-6 / video, never per line)", "best-tool routing per beat", "verbatim numbers only (stats)", "no text baked into the hero image — the title is a crisp overlay", "per-clip failure isolated"],
+    status: "golden",
+  },
+  {
+    key: "speech-tv",
+    stage: "visual",
+    title: "Speech-TV — Vintage Overlay",
+    engine:
+      "Remotion full-frame composition (B&W/VHS grayscale + grain + glitch) + word-synced captions + segment channel bug + LLM cue-track motion graphics",
+    how:
+      "The motivational-speech repost look: real speech footage is wrapped in a vintage broadcast frame — " +
+      "desaturated, blue-tinted, film-grained, vignetted — with a top-right segment 'channel bug' (n/total + " +
+      "progress ring), word-by-word captions that snap in exactly when each word is spoken, and motion graphics " +
+      "(animated underlines, spike line-graphs, icon pops, pixelated step-boxes, lower-thirds, VHS glitch cuts) " +
+      "that mount ONLY within their [start,end] window so each stays on screen for exactly as long as it is " +
+      "script-relevant. Driven by a typed contract — words + segments + an LLM cue-track — so the source/" +
+      "transcribe/cue-gen stages plug in later with zero rework. One opaque H.264 render via " +
+      "src/lib/remotionRender.ts (renderMotivationalSpeech); the look is cloned from the reference compilation.",
+    gates: ["caption timing sync vs word-level transcript", "cue windows clamped to script relevance", "segment bug matches part boundaries"],
     status: "active",
   },
   {
@@ -433,6 +754,22 @@ export const GOLDEN_MODULES: GoldenModule[] = [
       "loop with defect hints instead of shipping degraded output.",
     gates: ["ValidationSpec", "mobile-size legibility", "reference comparison"],
     status: "active",
+  },
+  {
+    key: "whiteboard",
+    stage: "visual",
+    title: "Whiteboard — Drawn Cinema (synced scribe)",
+    engine: "whiteboardSync — narration-synced deterministic write-on: Gemini layered storyboard + 2K Nano-Banana scenes + Fish narration, Whisper-aligned, drawn by a real hand in time with the voice. ZERO render credits.",
+    how:
+      "The whiteboard family's self-contained visual engine (src/lib/whiteboardSync.ts, block whiteboard_scribe). Gemini-Pro " +
+      "designs each panel as a STACK OF LAYERS — composed line-art SCENES (no baked text) + marker-font LABELS — each carrying " +
+      "a verbatim narration CUE and a box. Fish TTS speaks the script; local Whisper force-aligns it to word timestamps so every " +
+      "cue becomes a millisecond. A deterministic renderer traces the real ink of each layer and reveals it under a moving hand " +
+      "AT its cue, one layer at a time, paced to ink with a minimum draw time and a guaranteed HOLD before each panel cuts; a " +
+      "persistent topic header + frame are drawn once, words letter in reading order, then ffmpeg muxes the narration. No video " +
+      "model = $0 render credits; spend is the 2K Banana art + Fish TTS. Resolution-configurable (1080p / 2K).",
+    gates: ["storyboard retry until full beat coverage", "cue → ms via Whisper word-alignment (interpolated)", "per-layer pixels (no segmentation): nothing shown before its cue", "minimum draw time + guaranteed panel HOLD: nothing pops or cuts early", "number-integrity: labels grounded in the narration"],
+    status: "golden",
   },
   {
     key: "ship",
