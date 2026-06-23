@@ -35,6 +35,11 @@ const QUIZ_PROOFS: { file: string; device: string; meta: string }[] = [
   { file: "music", device: "music-guess · PD-classical · 1080p", meta: "A film's public-domain theme plays behind a countdown ring, then the poster + title" },
 ];
 
+/** Real Speechcraft render — the Steve Jobs 2005 Stanford address, motivation-edit framed. */
+const SPEECH_PROOFS: { file: string; device: string; meta: string }[] = [
+  { file: "steve-jobs", device: "motivation-speech · word-synced · 1080p", meta: "Steve Jobs · Stanford 2005 — vintage broadcast grade, karaoke captions, segment channel bug" },
+];
+
 /** Real motioncraft renders — one heist script, four beats, four tools the LLM picked itself. */
 const MOTION_PROOFS: { file: string; device: string; meta: string }[] = [
   { file: "hero", device: "hero_title · Nano Banana + Remotion · 1080p", meta: "\"Never fully solved\" — a camera flies through a depth-parallax hero render, title overlaid" },
@@ -232,6 +237,19 @@ function ProofStrip({ moduleKey }: { moduleKey: string }) {
               <span style={DEVICE}>{p.device}</span>
               {/* eslint-disable-next-line jsx-a11y/media-has-caption -- proof clip */}
               <video controls preload="none" poster={`/golden/quiz/${p.file}.jpg`} src={`/golden/quiz/${p.file}.mp4`} style={{ width: "100%", borderRadius: 6, background: "#000" }} />
+              <span style={METAT}>{p.meta}</span>
+            </div>
+          ))}
+        </div>
+      );
+    case "speech-tv":
+      return (
+        <div style={{ ...STRIP, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
+          {SPEECH_PROOFS.map((p) => (
+            <div key={p.file} style={CARD}>
+              <span style={DEVICE}>{p.device}</span>
+              {/* eslint-disable-next-line jsx-a11y/media-has-caption -- proof clip */}
+              <video controls preload="none" poster={`/golden/speech/${p.file}.jpg`} src={`/golden/speech/${p.file}.mp4`} style={{ width: "100%", borderRadius: 6, background: "#000" }} />
               <span style={METAT}>{p.meta}</span>
             </div>
           ))}

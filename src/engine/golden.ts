@@ -678,20 +678,27 @@ export const GOLDEN_MODULES: GoldenModule[] = [
   {
     key: "speech-tv",
     stage: "visual",
-    title: "Speech-TV — Vintage Overlay",
+    title: "Motivation Speech — Speechcraft",
     engine:
-      "Remotion full-frame composition (B&W/VHS grayscale + grain + glitch) + word-synced captions + segment channel bug + LLM cue-track motion graphics",
+      "Speechcraft — real public speeches → Whisper word-alignment → best-segment plan → a self-contained Remotion vintage-broadcast composition (desaturated + film-grain + scanlines + vignette, word-synced karaoke captions, segment channel bug). Isolated bundle (speechEntry → MotivationalSpeech), cloud-rendered.",
     how:
-      "The motivational-speech repost look: real speech footage is wrapped in a vintage broadcast frame — " +
-      "desaturated, blue-tinted, film-grained, vignetted — with a top-right segment 'channel bug' (n/total + " +
-      "progress ring), word-by-word captions that snap in exactly when each word is spoken, and motion graphics " +
-      "(animated underlines, spike line-graphs, icon pops, pixelated step-boxes, lower-thirds, VHS glitch cuts) " +
-      "that mount ONLY within their [start,end] window so each stays on screen for exactly as long as it is " +
-      "script-relevant. Driven by a typed contract — words + segments + an LLM cue-track — so the source/" +
-      "transcribe/cue-gen stages plug in later with zero rework. One opaque H.264 render via " +
-      "src/lib/remotionRender.ts (renderMotivationalSpeech); the look is cloned from the reference compilation.",
-    gates: ["caption timing sync vs word-level transcript", "cue windows clamped to script relevance", "segment bug matches part boundaries"],
-    status: "active",
+      "The \"Motivation Lesson\" repost engine. Real speech footage (proof: the Steve Jobs 2005 Stanford " +
+      "commencement) is cut to its strongest segments and wrapped in a vintage broadcast frame — desaturated, " +
+      "blue-tinted, film-grained, scanlined, vignetted — with word-by-word KARAOKE captions that highlight each " +
+      "word exactly as it is spoken (Whisper word-level alignment), a top-right segment 'channel bug' (n/total + " +
+      "speaker label + progress), an intro lower-third, and an overall progress bar. Fully data-driven from a typed " +
+      "plan (speechTypes.ts: words + segments in ms) so the source → transcribe → segment-plan stages are " +
+      "pluggable and deterministic — nothing per-frame is hallucinated. Renders through an ISOLATED Remotion " +
+      "bundle (speechEntry.ts → the MotivationalSpeech composition), immune to sibling-composition deps, the same " +
+      "discipline as the Quiz module. Productionizing serverlessly on Trigger (yt-dlp source + Groq whisper-large-v3 " +
+      "alignment + a best-segment LLM) is the next layer over this verified core.",
+    gates: [
+      "caption highlight synced to Whisper word timings",
+      "segment channel bug matches plan boundaries",
+      "deterministic from a typed plan (no per-frame LLM)",
+      "isolated Remotion bundle",
+    ],
+    status: "golden",
   },
   {
     key: "inserts",
