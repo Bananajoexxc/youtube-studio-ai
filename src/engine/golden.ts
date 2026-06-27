@@ -541,16 +541,48 @@ export const GOLDEN_MODULES: GoldenModule[] = [
     status: "golden",
   },
   {
+    key: "channel-planner",
+    stage: "plan",
+    title: "Channel Planner — schedule · topics · follow-ups",
+    engine: "Deterministic forward planner (cadence → slots) + hero/hub/help balancer + outlier follow-up engine",
+    how:
+      "The layer ABOVE the pipeline: it lays down a dated calendar from the channel's cadence, balances each " +
+      "slot to a hero/hub/help + content-pillar mix, and turns past WINNERS into follow-ups — an outlier " +
+      "engine scores views ÷ the channel's rolling baseline, and a cluster of similar hits confirms a format " +
+      "to seriesize. Topicraft fills the fresh slots; the autopilot then PRODUCES the planned topics in order " +
+      "and native-publishes each at its slot date. Deterministic where it must be (slots, balance, outlier " +
+      "math); the LLM only decides which topic + whether a winner earns a sequel.",
+    gates: ["deterministic slots + 10/30/60 mix", "outlier ÷ rolling baseline, cluster-gated", "no-repeat vs done + planned", "autopilot consumes the plan in order"],
+    status: "golden",
+  },
+  {
+    key: "originality",
+    stage: "verify",
+    title: "Originality Gate — near-duplicate guard",
+    engine: "MinHash script fingerprint + per-channel ledger (R2)",
+    how:
+      "The monetization-safety check against YouTube's 2025 inauthentic-content policy. Each video's script " +
+      "becomes a compact 64-int MinHash fingerprint stored in a per-channel ledger; at QA the new script is " +
+      "compared to recent uploads and the worst similarity (scriptDupMax) is a deterministic metric the Critic " +
+      "blocks at ≥0.75. It cleanly separates a TEMPLATED re-upload (0.78) from a genuine rewrite of the same " +
+      "topic (0.00) — exactly the policy's distinction; the MinHash estimate tracks exact Jaccard to ±0.04.",
+    gates: ["scriptDupMax block ≥ 0.75", "MinHash within ±0.04 of exact Jaccard", "genuine rewrites pass (<0.3)", "per-channel fingerprint ledger"],
+    status: "golden",
+  },
+  {
     key: "show-bible",
     stage: "brief",
     title: "Show Bible + Crew",
-    engine: "Showrunner + addable crew blocks (director / DP / editor / composer / critic)",
+    engine: "Showrunner + a gated 5-role crew (director / DP / editor / composer / critic), each draft→judge→retry",
     how:
-      "The Show Bible distills the channel's frozen Style DNA into working doctrine; per-video crew briefs " +
-      "set visual grammar, cut rhythm and score palette, and the critic authors a ValidationSpec the verify " +
-      "stage enforces. Missing crew throws — no silent skips.",
-    gates: ["crew throws on missing inputs", "per-video ValidationSpec authored"],
-    status: "active",
+      "The Show Bible distills the channel's frozen Style DNA into working doctrine; five per-video crew " +
+      "briefs each go draft → critic-judge ≥7 → one feedback retry (the FilmAgent loop). The DIRECTOR commits " +
+      "a non-obvious angle + open-loop + re-hook'd beat map; the CINEMATOGRAPHER locks a grade-as-signature " +
+      "(family-aware, anti-slop); the EDITOR sets pace×audience cut cadence (capped, burst/calm); the COMPOSER " +
+      "fills a mood arc WITHIN the DNA's locked sound; the CRITIC authors the ValidationSpec verify enforces. " +
+      "Every brief now reaches a real consumer — no orphaned outputs, no silent skips.",
+    gates: ["each brief judge-gated ≥7 + one retry", "DNA constrains, briefs fill within", "every output wired to a consumer", "crew throws on missing inputs"],
+    status: "golden",
   },
   {
     key: "script",
@@ -727,11 +759,13 @@ export const GOLDEN_MODULES: GoldenModule[] = [
     key: "assemble",
     stage: "build",
     title: "Assembly",
-    engine: "Remotion timeline + ffmpeg master",
+    engine: "Remotion timeline + ffmpeg broadcast mix (sidechain duck + EBU R128 master)",
     how:
-      "The cut sheet drives assembly: per-section footage, inserts and captions on one timeline over the " +
-      "mastered audio mix, then a hard length gate against the niche target and a black-segment guard.",
-    gates: ["length_check", "black-segment guard"],
+      "The cut sheet drives assembly: per-section footage, inserts and captions on one timeline over a " +
+      "BROADCAST audio mix — the narration sidechain-ducks the music (real ducking that breathes in the " +
+      "pauses, depth from the composer's duckDb) and the whole mix is EBU R128 mastered to YouTube's " +
+      "-14 LUFS / -1 dBTP. Then a hard length gate against the niche target and a black-segment guard.",
+    gates: ["sidechain music duck (breathes in pauses)", "EBU R128 master -14 LUFS / -1 dBTP", "length_check", "black-segment guard"],
     status: "active",
   },
   {
@@ -754,12 +788,14 @@ export const GOLDEN_MODULES: GoldenModule[] = [
     key: "verify",
     stage: "verify",
     title: "Verify + Heal",
-    engine: "Per-artifact qa_visual + critic ValidationSpec + self-heal loop",
+    engine: "qa_visual deterministic media QA + critic ValidationSpec + originality + self-heal loop",
     how:
-      "Every artifact is vision-checked — the thumbnail at real 168px browse size against scraped top " +
-      "competitors — and the critic's ValidationSpec is enforced. Failures route back through the heal " +
-      "loop with defect hints instead of shipping degraded output.",
-    gates: ["ValidationSpec", "mobile-size legibility", "reference comparison"],
+      "The critic's ValidationSpec is enforced on DETERMINISTIC metrics from the rendered video: one ffmpeg " +
+      "pass flags black / frozen / silent frames + loudness + true-peak clipping, and a MinHash near-duplicate " +
+      "check (scriptDupMax) blocks templated re-uploads. Artifacts are vision-checked (the thumbnail at real " +
+      "168px browse size vs scraped competitors). Deterministic block-failures stop the ship; failures route " +
+      "through the heal loop with defect hints instead of shipping degraded output.",
+    gates: ["black / frozen / silent + clipping (deterministic block)", "near-duplicate scriptDupMax block", "ValidationSpec + mobile-size legibility", "self-heal on failure"],
     status: "active",
   },
   {

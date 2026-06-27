@@ -82,6 +82,30 @@ const VOICE_PROOFS: { file: string; device: string; meta: string }[] = [
   { file: "history.mp3", device: "narrator · 1.0x", meta: "George — storyteller" },
 ];
 
+/** Real crew briefs — five roles, each draft→judge→retry, every output wired. */
+const CREW_PROOFS: TextProof[] = [
+  { device: "director · angle", channel: "Turning Points", line: "Byzantium didn't fall in 1453 — it died in 1204 at Christian hands; 1453 was the final symptom.", note: "open loop + payoff beat · gate retried" },
+  { device: "cinematographer · grade", channel: "Cold Exhibit", line: "high-contrast desaturated noir, deep shadows; palette #1A1A1A #5A6B7C #C70039 — the red-string accent.", note: "grade-locked · channel-aware" },
+  { device: "editor · cadence", channel: "Clutch (sports)", line: "18 cuts/min avg, capped at 25; drops to 10 on the reflection beat — a real burst/calm rhythm, not flat.", note: "pace × audience aware" },
+  { device: "composer · score", channel: "Cozy Beats (lofi)", line: "warm Rhodes lofi, 70-85 BPM, seamless loop; duck −22 dB (calm bucket), bed −23 LUFS.", note: "DNA constrains, composer fills within" },
+  { device: "critic · spec", channel: "Turning Points", line: "blackFrameSec ≤1 · frozenFrameSec ≤2 · silenceSec ≤2 [BLOCK] · scriptDupMax ≥0.75 [BLOCK] · loudness −16..−12 [warn]", note: "deterministic · family-aware" },
+];
+
+/** Real planner output — schedule, mix, performance-driven follow-ups. */
+const PLANNER_PROOFS: TextProof[] = [
+  { device: "schedule · weekly", channel: "12-slot horizon", line: "1 hero · 3 hub · 7 help — the hero/hub/help mix balanced toward 10/30/60 across the calendar.", note: "deterministic slots" },
+  { device: "follow-up · cluster", channel: "Lost Ages", line: "3 Roman-Empire hits (≈5× outliers) clustered → confirmed format → seriesize, not a one-off.", note: "outlier ÷ rolling baseline" },
+  { device: "follow-up · single", channel: "Drive", line: "\"How To Stay Calm in Chaos\" hit 9× the channel baseline → a deeper-dive follow-up is scheduled.", note: "cluster-gated" },
+  { device: "autopilot", channel: "self-scheduling", line: "the scheduler produces the planned topics in order and native-publishes each at its slot date.", note: "plan drives production" },
+];
+
+/** Real near-dup scores — the policy distinction, deterministic. */
+const ORIGINALITY_PROOFS: TextProof[] = [
+  { device: "templated dup", channel: "BLOCKED", line: "scriptDupMax 0.78 — near-identical to a prior upload (one word swapped). The inauthentic-content risk.", note: "MinHash · blocks ≥0.75" },
+  { device: "genuine rework", channel: "PASS", line: "scriptDupMax 0.00 — same topic, fully original script. AI-as-tool is fine; templated sameness is not.", note: "the exact policy line" },
+  { device: "fingerprint", channel: "per-channel ledger", line: "each script → a 64-int MinHash fingerprint; the estimate tracks exact Jaccard to within ±0.04.", note: "least glue · no heavy dep" },
+];
+
 /**
  * Golden Pipeline — a static render of the GOLDEN_MODULES registry: a pipeline
  * progress bar of the spine, then compact tiles (golden first), each with a
@@ -258,6 +282,9 @@ function ProofStrip({ moduleKey }: { moduleKey: string }) {
     case "script": return textStrip(SCRIPT_PROOFS);
     case "metadata": return textStrip(META_PROOFS);
     case "topic-intel": return textStrip(TOPIC_PROOFS);
+    case "show-bible": return textStrip(CREW_PROOFS);
+    case "channel-planner": return textStrip(PLANNER_PROOFS);
+    case "originality": return textStrip(ORIGINALITY_PROOFS);
     case "narration":
       return (
         <div style={STRIP}>
