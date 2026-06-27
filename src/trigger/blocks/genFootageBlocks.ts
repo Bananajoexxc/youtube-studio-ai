@@ -93,7 +93,9 @@ export const genFootage: Block = {
       recurringSubject?: string; setting?: string; colorGrade?: string;
       motifs?: string[]; visualAvoid?: string[];
     } | null;
-    const visualBrief = ctx.store["visualBrief"] as { look?: string } | undefined;
+    const visualBrief = ctx.store["visualBrief"] as
+      | { promptStyle?: string; palette?: string[]; avoid?: string[] }
+      | undefined;
     const narrationSec = Number(ctx.store["narrationDurationSec"] ?? 0) || 300;
 
     const clipSec = Math.min(10, Math.max(5, Number(ctx.params["clipSec"] ?? 5)));
@@ -111,10 +113,12 @@ export const genFootage: Block = {
       dna?.recurringSubject,
       dna?.setting,
       dna?.colorGrade,
-      visualBrief?.look,
+      visualBrief?.promptStyle,
+      visualBrief?.palette?.length ? `palette: ${visualBrief.palette.slice(0, 5).join(", ")}` : "",
       (dna?.motifs ?? []).slice(0, 3).join(", "),
     ].filter(Boolean).join(". ");
-    const avoid = (dna?.visualAvoid ?? []).slice(0, 6).join(", ");
+    // The channel DNA avoid-list merged with the DP's per-video avoids (deduped).
+    const avoid = [...new Set([...(dna?.visualAvoid ?? []), ...(visualBrief?.avoid ?? [])])].slice(0, 8).join(", ");
 
     // ---- Scene Director: one scene per script beat, in the channel's world ----
     const beats = (script?.sections ?? [])

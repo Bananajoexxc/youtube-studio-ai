@@ -128,6 +128,18 @@ export default defineSchema({
         avatarSet: v.optional(v.boolean()),
       }),
     ),
+    // Content pillars for the Channel Planner: recurring themes with a target
+    // upload share (+ optional hero/hub/help lean). Drives the plan's mix; unset →
+    // the planner derives equal-weight pillars from identity.topicPool.
+    pillars: v.optional(
+      v.array(
+        v.object({
+          name: v.string(),
+          weight: v.number(),
+          lean: v.optional(v.string()), // "hero" | "hub" | "help"
+        }),
+      ),
+    ),
   })
     .index("by_owner", ["ownerId"])
     .index("by_owner_slug", ["ownerId", "slug"])

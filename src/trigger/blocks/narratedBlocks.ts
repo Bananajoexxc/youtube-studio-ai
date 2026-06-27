@@ -47,8 +47,10 @@ import {
   burnCaptions,
   writeCaptionsAss,
   captionCuesFromTimings,
+  analyzeRenderQa,
   type QuoteOverlaySpec,
 } from "@/lib/ffmpeg";
+import { loadFingerprints, appendFingerprint, fingerprint, scriptDupMax } from "@/lib/originality";
 import { renderTitleCard, renderQuoteOverlay } from "@/lib/remotionRender";
 import { runValidationSpec } from "@/engine/creative/validate";
 import { watchRender, nativeWatchRender } from "@/lib/renderWatch";
@@ -181,7 +183,16 @@ export const scriptGen: Block = {
       // numbers the inserts will render.
       dataRich: ctx.params["dataRich"] as boolean | undefined,
       structure: ctx.store["structure"] as
-        | { hook?: string; beats?: { name: string; note?: string }[] }
+        | {
+            hook?: string;
+            beats?: { name: string; note?: string; rehook?: boolean }[];
+            angle?: string;
+            promise?: string;
+            throughline?: string;
+            format?: string;
+            payoffBeat?: string;
+            packaging?: { titlePromise?: string; thumbnailMoment?: string };
+          }
         | undefined,
       // The channel's locked narrative register (Style DNA) â€” outranks the
       // generic archetype tone in the prompt.
@@ -1161,6 +1172,8 @@ export const quoteOverlaysBlock: Block = {
     const clashesCard = (s: number, e: number) =>
       cardWins.some((w) => e > w.start - CARD_GAP && s < w.end + CARD_GAP);
     const maxN = Number(ctx.params["maxQuotes"] ?? 3);
+    // EDITOR BRAIN: the crew Editor's overlay/quote-card placement rule guides selection + pacing.
+    const overlayRule = (ctx.store["cutSheet"] as { overlayRule?: string } | undefined)?.overlayRule?.trim();
 
     // Director picks the most impactful sentences + the words to highlight yellow.
     let picks: { index: number; highlights: string[] }[] = [];
@@ -1175,6 +1188,7 @@ export const quoteOverlaysBlock: Block = {
           `Each pick MUST be a COMPLETE, MEANINGFUL SENTENCE (roughly 8-22 words) that stands on its own â€” ` +
           `NEVER a single word, a bare term, or a short fragment. ` +
           `For each chosen, list 1-3 important words to HIGHLIGHT in yellow (each must literally appear in that sentence). ` +
+          (overlayRule ? `Editor's overlay rule for this channel (respect it when choosing + pacing the cards): ${overlayRule}. ` : "") +
           `Return STRICT JSON {"quotes":[{"index":number,"highlights":string[]}]}.\n\n` +
           indexed,
         maxTokens: 500,
@@ -1551,6 +1565,19 @@ export const timelineAssemble: Block = {
       `timeline_assemble: compose intro ${introSec}s + narration ${narrationSec}s + ${tailSec}s tail â†’ ${videoSec}sâ€¦`,
     );
     const out = join(tmp, "video.mp4");
+    // EDITOR transition intent → structural dissolve pace. Body cuts stay HARD
+    // (research default); this tunes the card→body + boundary dissolves: an
+    // energetic (high-cadence) channel gets snappy dissolves, a contemplative one
+    // long ones, and an explicit "hard cuts only" intent a clean hard cut.
+    const editCut = ctx.store["cutSheet"] as
+      | { sections?: { cutsPerMin?: number }[]; transitions?: string }
+      | undefined;
+    const cpmVals = (editCut?.sections ?? []).map((s) => Number(s.cutsPerMin)).filter((c) => c > 0);
+    const avgCpm = cpmVals.length ? cpmVals.reduce((a, b) => a + b, 0) / cpmVals.length : 0;
+    const hardOnly = /hard cuts only|only hard cuts|no dissolv|no crossfade|never (cross|dissolv)/.test(
+      (editCut?.transitions ?? "").toLowerCase(),
+    );
+    const editorCrossfadeSec = hardOnly ? 0 : avgCpm >= 9 ? 0.3 : avgCpm > 0 && avgCpm < 4 ? 1.2 : 0.8;
     await composeWithIntro({
       introCardPath: introCardPath || undefined,
       loopBodyPath: concat,
@@ -1569,6 +1596,10 @@ export const timelineAssemble: Block = {
       bodyMusicVol: Number(ctx.params["bodyMusicVol"] ?? 0.1026),
       // slower, gentler duck into/out of the narration bed
       musicDuckRampSec: Number(ctx.params["musicDuckRampSec"] ?? 4),
+      // Composer's per-video duck depth drives the real sidechain compressor.
+      duckDb: (ctx.store["musicBrief"] as { audio?: { duckDb?: number } } | undefined)?.audio?.duckDb,
+      // Editor transition intent → card→body dissolve pace.
+      crossfadeSec: editorCrossfadeSec,
     });
 
     // DEFINED OUTRO â€” crossfade the footage into an outro card (the script's
@@ -2056,10 +2087,41 @@ export const qaVisual: Block = {
     // pass. Deterministic assertions compare metrics we computed; vision ones are
     // judged on the sampled frames. A failed BLOCK-severity assertion fails QA;
     // un-measurable metrics are skipped (never a silent dealbreaker).
+    let dupSig: number[] | undefined; // originality fingerprint, appended on QA pass
     let specOutcome: Awaited<ReturnType<typeof runValidationSpec>> | undefined;
     const spec = ctx.store["validationSpec"] as ValidationSpec | undefined;
     if (spec?.assertions?.length) {
       const metrics: Record<string, number> = { durationSec: p.durationSec };
+      // Deterministic media-QA on the rendered video — black/frozen/silent media,
+      // loudness, true peak. The Critic gates on these (NaN metrics auto-skip).
+      try {
+        const rqa = await analyzeRenderQa(video);
+        if (Number.isFinite(rqa.blackFrameSec)) metrics.blackFrameSec = rqa.blackFrameSec;
+        if (Number.isFinite(rqa.frozenFrameSec)) metrics.frozenFrameSec = rqa.frozenFrameSec;
+        if (Number.isFinite(rqa.silenceSec)) metrics.silenceSec = rqa.silenceSec;
+        if (Number.isFinite(rqa.integratedLufs)) metrics.integratedLufs = rqa.integratedLufs;
+        if (Number.isFinite(rqa.truePeakDb)) metrics.truePeakDb = rqa.truePeakDb;
+        ctx.log(`qa_visual: render-QA black=${rqa.blackFrameSec}s frozen=${rqa.frozenFrameSec}s silence=${rqa.silenceSec}s LUFS=${rqa.integratedLufs} TP=${rqa.truePeakDb}`);
+      } catch (e) {
+        ctx.log(`qa_visual: render-QA analysis skipped (${e instanceof Error ? e.message : e})`);
+      }
+      // ORIGINALITY: near-duplicate of a recent upload on this channel (YouTube's
+      // 2025 inauthentic-content demonetization risk). The Critic blocks high dup.
+      const scriptText = (() => {
+        const s = ctx.store["script"] as { narrationText?: string; sections?: { narration?: string }[] } | undefined;
+        return (s?.narrationText ?? (s?.sections ?? []).map((x) => x.narration ?? "").join(" ")).trim();
+      })();
+      if (scriptText.length > 80) {
+        try {
+          dupSig = fingerprint(scriptText);
+          const prior = await loadFingerprints(ctx.keyPrefix);
+          const dup = scriptDupMax(scriptText, prior);
+          metrics.scriptDupMax = dup.score;
+          ctx.log(`qa_visual: scriptDupMax ${dup.score}${dup.closest ? ` (closest "${dup.closest}")` : ""} vs ${prior.length} prior`);
+        } catch (e) {
+          ctx.log(`qa_visual: originality check skipped (${e instanceof Error ? e.message : e})`);
+        }
+      }
       const timings = ctx.store["sentenceTimings"] as { start: number; end: number }[] | undefined;
       if (timings?.length && p.durationSec > 0) {
         const spoken = timings.reduce((s, t) => s + Math.max(0, (t.end ?? 0) - (t.start ?? 0)), 0);
@@ -2139,6 +2201,19 @@ export const qaVisual: Block = {
       music: music.present,
       intro: intro.applied,
     });
+    // Fingerprint this PASSED video so future runs detect near-duplicates of it.
+    if (dupSig) {
+      try {
+        await appendFingerprint(ctx.keyPrefix, {
+          videoId: ctx.runId,
+          title: (ctx.store["title"] as string | undefined) ?? (ctx.store["topic"] as string | undefined) ?? "",
+          at: Date.now(),
+          sig: dupSig,
+        });
+      } catch (e) {
+        ctx.log(`qa_visual: fingerprint append skipped (${e instanceof Error ? e.message : e})`);
+      }
+    }
     return {
       qaPassed: true,
       qaReport: specOutcome ? { ...report, validation: specOutcome.results } : report,

@@ -188,8 +188,29 @@ export interface QualityBar {
 export interface StructureBrief {
   /** A scroll-stopping opening line / cold-open idea. */
   hook: string;
-  /** Ordered beats with an intended on-screen duration + creative note. */
-  beats: { name: string; intentSec: number; note: string }[];
+  /**
+   * Ordered beats with an intended on-screen duration + creative note. `rehook`
+   * marks a deliberate mid-video pattern-interrupt beat (a retention re-hook).
+   */
+  beats: { name: string; intentSec: number; note: string; rehook?: boolean }[];
+  /**
+   * The ONE specific, non-obvious take this video commits to — the originality
+   * spine. Drives the script's point of view and the originality gate.
+   */
+  angle?: string;
+  /** The structural format chosen for this video (e.g. "ranked list", "case study", "story"). */
+  format?: string;
+  /** The explicit payoff PROMISE the open must make and land by ~15s. */
+  promise?: string;
+  /** The open loop / driving question carried across the whole video. */
+  throughline?: string;
+  /** The beat that resolves the throughline (the payoff). */
+  payoffBeat?: string;
+  /**
+   * Packaging coherence — what the title + thumbnail must promise so title ↔
+   * thumbnail ↔ hook all sell the same thing (warm-starts metadata + thumbnail).
+   */
+  packaging?: { titlePromise: string; thumbnailMoment: string };
 }
 
 export interface VisualBrief {

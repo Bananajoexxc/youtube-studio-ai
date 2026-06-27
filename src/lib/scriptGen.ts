@@ -109,8 +109,20 @@ export interface ScriptRequest {
   maxSeconds?: number;
   /** End the narration with a concise recap/summary section (default true). */
   endWithSummary?: boolean;
-  /** Director (crew) structure brief: a hook + ordered beats to follow. */
-  structure?: { hook?: string; beats?: { name: string; note?: string }[] };
+  /**
+   * Director (crew) brief: the hook + ordered beats, plus the advanced direction
+   * (angle, promise, throughline, re-hook beats) that shapes the whole script.
+   */
+  structure?: {
+    hook?: string;
+    beats?: { name: string; note?: string; rehook?: boolean }[];
+    angle?: string;
+    promise?: string;
+    throughline?: string;
+    format?: string;
+    payoffBeat?: string;
+    packaging?: { titlePromise?: string; thumbnailMoment?: string };
+  };
   /**
    * The narration block's inter-sentence pause (sec). Folded into the word
    * budget so target length accounts for REAL pacing, not just speech rate —
@@ -148,6 +160,25 @@ export interface ScriptRequest {
 /** Per-request sanitize that PRESERVES audio tags on v3-voiced channels. */
 function spoken(req: ScriptRequest, text: string): string {
   return sanitizeSpoken(text, { keepAudioTags: req.voiceTags === true });
+}
+
+/**
+ * The Director's advanced direction as a compact prompt clause — the angle the
+ * script must commit to, the promise it must land early, and the open loop it
+ * must carry and resolve. This is what makes the narration OF this video, not a
+ * generic essay about the topic.
+ */
+function directionClause(req: ScriptRequest): string {
+  const s = req.structure;
+  if (!s) return "";
+  const lines = [
+    s.angle ? `THE ANGLE (commit to this specific take — not a neutral overview): ${s.angle}` : "",
+    s.promise ? `THE PROMISE (make it explicit and pay it off; land it by ~15s): ${s.promise}` : "",
+    s.throughline
+      ? `THE THROUGHLINE (open this loop early; only resolve it at the end${s.payoffBeat ? `, at "${s.payoffBeat}"` : ""}): ${s.throughline}`
+      : "",
+  ].filter(Boolean);
+  return lines.length ? `DIRECTOR'S DIRECTION (non-negotiable):\n${lines.join("\n")}` : "";
 }
 
 /**
@@ -482,6 +513,8 @@ async function synthLongScript(
 
   const targetWords = Math.round(wordBudget * 0.95);
   const beats = req.structure?.beats?.filter((b) => b.name?.trim()) ?? [];
+  // Director re-hook beats → sections that must open with a pattern interrupt.
+  const rehookHeadings = new Set(beats.filter((b) => b.rehook).map((b) => b.name.trim()));
   let queue = beats.length
     ? beats.map((b) => ({ heading: b.name.trim(), brief: (b.note ?? "").trim() || b.name.trim() }))
     : await planSections(Math.max(8, Math.min(30, Math.ceil(wordBudget / 200))), []);
@@ -514,6 +547,10 @@ async function synthLongScript(
       playbookSlim(req),
       voiceTagClause(req),
       CRAFT_RULES,
+      directionClause(req),
+      rehookHeadings.has(s.heading)
+        ? "OPEN THIS SECTION WITH A RE-HOOK: a deliberate pattern interrupt — a pointed question, a vivid concrete turn, or a tonal shift — to recover attention."
+        : "",
       `Write ${perSection}-${Math.min(400, perSection + 80)} words of SPOKEN narration in 2-3 FULL paragraphs for ` +
         `THIS section only — substantive and specific, no heading label, do not repeat earlier sections.`,
       reachingEnd ? "This is the FINAL section: end on a single, definitive closing sentence." : "",
@@ -559,6 +596,9 @@ async function synthLongScript(
         covered
           ? `2) Briefly draw the 2-3 MOST IMPORTANT threads back together so the listener feels the journey resolve: ${covered}.`
           : `2) Briefly draw the most important threads of the video back together so the listener feels the journey resolve.`,
+        req.structure?.throughline
+          ? `Resolve the open loop the video has carried throughout: ${req.structure.throughline}.`
+          : "",
         `3) Distill it all into ONE clear central takeaway, stated plainly and memorably.`,
         `4) Turn outward to the listener with a warm, forward-looking thought they carry away — what to do, feel, or remember.`,
         closingRaw
@@ -680,7 +720,7 @@ export async function synthScript(
         "FOLLOW THIS DIRECTOR'S STRUCTURE:",
         ...(req.structure?.beats ?? [])
           .filter((b) => b.name?.trim())
-          .map((b, i) => `Beat ${i + 1}: ${b.name.trim()}${b.note?.trim() ? ` — ${b.note.trim()}` : ""}`),
+          .map((b, i) => `Beat ${i + 1}${b.rehook ? " (RE-HOOK — open with a pattern interrupt)" : ""}: ${b.name.trim()}${b.note?.trim() ? ` — ${b.note.trim()}` : ""}`),
       ].filter(Boolean).join("\n")
     : "";
 
@@ -695,6 +735,7 @@ export async function synthScript(
     playbookFull(req),
     voiceTagClause(req),
     ARC_RULES,
+    directionClause(req),
     structureClause,
     req.priorIssues?.length
       ? `A previous draft was REJECTED by the channel's critic for these issues — this draft MUST fix every one:\n` +

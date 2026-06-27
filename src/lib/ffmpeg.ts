@@ -53,6 +53,67 @@ function run(
 const FFMPEG = process.env.FFMPEG_BIN ?? "ffmpeg";
 const FFPROBE = process.env.FFPROBE_BIN ?? "ffprobe";
 
+/** Deterministic media-QA metrics the Critic's ValidationSpec can gate on. */
+export interface RenderQaMetrics {
+  /** Total seconds of fully-black video (corrupt / missing footage). */
+  blackFrameSec: number;
+  /** Total seconds of frozen / static video (stuck render). */
+  frozenFrameSec: number;
+  /** Total seconds of silent audio (dead / missing narration). */
+  silenceSec: number;
+  /** Integrated loudness, LUFS (YouTube target ≈ -14). NaN if unmeasured. */
+  integratedLufs: number;
+  /** True peak, dBFS (above ≈ -1 risks clipping). NaN if unmeasured. */
+  truePeakDb: number;
+}
+
+/**
+ * ONE analysis-only ffmpeg pass over a rendered video → deterministic QA metrics
+ * the Critic gates on (black / frozen / silent media, loudness, true peak).
+ * Thresholds match ffmpeg/EBU defaults. Never throws: on any ffmpeg failure the
+ * affected metrics come back NaN so the spec executor SKIPS them (no false block).
+ */
+export async function analyzeRenderQa(videoPath: string): Promise<RenderQaMetrics> {
+  const out: RenderQaMetrics = {
+    blackFrameSec: NaN, frozenFrameSec: NaN, silenceSec: NaN, integratedLufs: NaN, truePeakDb: NaN,
+  };
+  let stderr = "";
+  try {
+    ({ stderr } = await run(FFMPEG, [
+      "-nostats", "-hide_banner", "-i", videoPath,
+      "-vf", "blackdetect=d=0.5:pic_th=0.98,freezedetect=n=-60dB:d=2",
+      "-af", "silencedetect=noise=-50dB:d=2,ebur128=peak=true",
+      "-f", "null", "-",
+    ]));
+  } catch {
+    return out; // analysis failed → all NaN → executor skips these checks
+  }
+  // Total duration — for spans that run to EOF and never print an end/duration
+  // (e.g. a freeze that lasts to the last frame; freezedetect omits freeze_end).
+  const dm = stderr.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+  const totalSec = dm ? +dm[1] * 3600 + +dm[2] * 60 + parseFloat(dm[3]) : NaN;
+  const spanSec = (startKey: string, endKey: string): number => {
+    const grab = (k: string) =>
+      [...stderr.matchAll(new RegExp(`${k}:\\s*(-?[\\d.]+)`, "g"))].map((m) => parseFloat(m[1]));
+    const starts = grab(startKey), ends = grab(endKey);
+    let total = 0;
+    for (let i = 0; i < starts.length; i++) {
+      const end = ends[i] ?? totalSec; // unclosed span → runs to EOF
+      if (Number.isFinite(end) && end > starts[i]) total += end - starts[i];
+    }
+    return total;
+  };
+  out.blackFrameSec = spanSec("black_start", "black_end");
+  out.frozenFrameSec = spanSec("freeze_start", "freeze_end");
+  out.silenceSec = spanSec("silence_start", "silence_end");
+  // ebur128 end-summary: take the LAST integrated "I:" and the "True peak" Peak.
+  const iAll = [...stderr.matchAll(/I:\s*(-?[\d.]+)\s*LUFS/g)];
+  if (iAll.length) out.integratedLufs = parseFloat(iAll[iAll.length - 1][1]);
+  const tp = stderr.match(/True peak:[\s\S]*?Peak:\s*(-?[\d.]+)\s*dBFS/);
+  if (tp) out.truePeakDb = parseFloat(tp[1]);
+  return out;
+}
+
 /**
  * Concat two clips (re-encoded for safe joins of differently-encoded inputs)
  * into a single seamless loop-unit mp4. We re-encode rather than stream-copy
@@ -613,9 +674,10 @@ export async function composeWithIntro(args: {
   /** Music volume during the intro (no voice) and under narration. */
   introMusicVol?: number;
   bodyMusicVol?: number;
-  /** Seconds over which the music GRADUALLY ducks from intro→body level once the
-   * narration starts (instead of an instant drop). Default 3s. */
+  /** Legacy — the duck is now a real sidechain compressor, not a time-ramp. */
   musicDuckRampSec?: number;
+  /** Composer duck depth (negative dB under voice) → sets the sidechain ratio. */
+  duckDb?: number;
   preset?: string;
   timeoutMs?: number;
 }): Promise<string> {
@@ -632,8 +694,6 @@ export async function composeWithIntro(args: {
   const afadeSt = Math.max(0, total - afade);
   const introMs = Math.round(intro * 1000);
   const introVol = args.introMusicVol ?? 0.6;
-  const bodyVol = args.narrationPath ? (args.bodyMusicVol ?? 0.12) : introVol;
-  const duckRamp = Math.max(0.05, args.musicDuckRampSec ?? 3);
 
   const scalePad =
     `scale=${W}:${H}:force_original_aspect_ratio=decrease,` +
@@ -687,33 +747,35 @@ export async function composeWithIntro(args: {
       : `${vcat}null[vout]`;
 
   // ----- audio -----
+  // Broadcast mix: the narration SIDECHAIN-ducks the music (real ducking that
+  // breathes back up in the pauses between sentences, not a flat time-ramp), then
+  // the whole mix is EBU R128 mastered to YouTube's -14 LUFS / -1 dBTP. Music sits
+  // full through the voice-free intro (no sidechain key → no duck) and ducks under
+  // the voice; duck depth comes from the Composer's duckDb. Lofi (no narration) is
+  // unchanged: music plays full, already mastered upstream.
   const aparts: string[] = [];
-  // Music bed: full during the intro, then GRADUALLY ducks to the under-voice
-  // level over `duckRamp` seconds once narration starts (no instant drop), then
-  // holds. eval=frame so the volume tracks time. Looped, trimmed to total.
-  const dStart = intro.toFixed(3);
-  const dEnd = (intro + duckRamp).toFixed(3);
-  const volExpr =
-    `if(lt(t,${dStart}),${introVol},` +
-    `if(lt(t,${dEnd}),${introVol}+(${bodyVol}-${introVol})*(t-${dStart})/${duckRamp.toFixed(3)},${bodyVol}))`;
-  aparts.push(
-    `[${musicIdx}:a]aresample=44100,atrim=0:${total.toFixed(3)},volume='${volExpr}':eval=frame[mbed]`,
-  );
   let amixOut: string;
   if (narrIdx >= 0) {
+    const duckDepth = Math.abs(args.duckDb ?? -12);
+    const ratio = Math.max(5, Math.min(14, Math.round(duckDepth / 1.8)));
+    aparts.push(`[${musicIdx}:a]aresample=44100,atrim=0:${total.toFixed(3)},volume=${introVol}[mbed]`);
     aparts.push(
-      `[${narrIdx}:a]aresample=44100,adelay=${introMs}:all=1,` +
-        `atrim=0:${total.toFixed(3)}[narr]`,
+      `[${narrIdx}:a]aresample=44100,adelay=${introMs}:all=1,atrim=0:${total.toFixed(3)},asplit=2[narr][nkey]`,
     );
-    aparts.push(`[narr][mbed]amix=inputs=2:duration=longest:normalize=0[amixraw]`);
+    aparts.push(
+      `[mbed][nkey]sidechaincompress=threshold=0.03:ratio=${ratio}:attack=20:release=600:detection=rms[ducked]`,
+    );
+    aparts.push(`[narr][ducked]amix=inputs=2:duration=longest:normalize=0[amixraw]`);
     amixOut = "[amixraw]";
   } else {
+    aparts.push(`[${musicIdx}:a]aresample=44100,atrim=0:${total.toFixed(3)},volume=${introVol}[mbed]`);
     amixOut = "[mbed]";
   }
-  const aout =
-    afade > 0
-      ? `${amixOut}afade=t=out:st=${afadeSt.toFixed(2)}:d=${afade.toFixed(2)},atrim=0:${total.toFixed(3)}[aout]`
-      : `${amixOut}atrim=0:${total.toFixed(3)}[aout]`;
+  const aChain: string[] = [];
+  if (narrIdx >= 0) aChain.push("loudnorm=I=-14:TP=-1:LRA=11"); // R128 master (narrated only)
+  if (afade > 0) aChain.push(`afade=t=out:st=${afadeSt.toFixed(2)}:d=${afade.toFixed(2)}`);
+  aChain.push(`atrim=0:${total.toFixed(3)}`);
+  const aout = `${amixOut}${aChain.join(",")}[aout]`;
 
   const filter = [...vparts, vout, ...aparts, aout].join(";");
 

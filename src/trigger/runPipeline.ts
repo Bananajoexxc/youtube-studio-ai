@@ -53,6 +53,13 @@ export interface RunPipelineInput {
     footageKeys?: string[];
     musicKey?: string;
   };
+  /** Channel-planner publish date (epoch ms): native-publish the upload at this
+   *  exact calendar slot. Only takes effect when the channel's upload_draft is in
+   *  "scheduled" mode (draft-mode channels stay manual). */
+  publishAtMs?: number;
+  /** Channel-planner topic: produce this exact pre-planned topic instead of a
+   *  fresh pick (seeds topic_select's reuse seam). */
+  plannedTopic?: string;
 }
 
 export const runPipelineTask = task({
@@ -91,9 +98,16 @@ export const runPipelineTask = task({
     if (!channel) throw new Error(`channel not found: ${payload.channelId}`);
 
     const ownerId = channel.ownerId;
-    const entries = (payload.pipelineOverride ?? channel.pipeline ?? []) as PipelineEntry[];
+    let entries = (payload.pipelineOverride ?? channel.pipeline ?? []) as PipelineEntry[];
     if (payload.pipelineOverride) {
       console.log(`[run-pipeline] using one-off pipelineOverride (${entries.length} blocks) — channel config untouched`);
+    }
+    // Channel-planner publish date → stamp upload_draft so the video native-publishes
+    // at its planned slot (the block only applies it in "scheduled" mode).
+    if (payload.publishAtMs) {
+      entries = entries.map((e) =>
+        e.block === "upload_draft" ? { ...e, params: { ...(e.params ?? {}), publishAtMs: payload.publishAtMs } } : e,
+      );
     }
 
     // Per-block idempotency keys (used when blocks become child tasks in P2).
@@ -170,6 +184,9 @@ export const runPipelineTask = task({
         qualityBar: (channel as { qaRubric?: unknown }).qaRubric ?? null,
       };
 
+      // Channel Planner: produce the exact pre-planned topic (the plan drives the
+      // autopilot, not a fresh pick) via topic_select's reuse seam.
+      if (payload.plannedTopic) seedStore["reuseTopic"] = payload.plannedTopic;
       // Render-group reuse: seed cached base assets so the expensive blocks reuse
       // them (see the reuse guards in topic_select / script_gen / stock_footage / music).
       if (payload.reuse) {

@@ -4,7 +4,7 @@
  *
  * Two agents shared by every creative chunk:
  *   - producer  → Gemini 2.5 Flash (cheap, fast generation)
- *   - director  → Claude Sonnet (separate, stronger critic / judge)
+ *   - director  → Gemini (separate critic / judge; Anthropic removed for cost 2026-06-12)
  *
  * `agentJson()` is the single entry point chunks call. It is RESILIENT by design:
  * it tries the Mastra agent (structured output validated by a zod schema, traced
@@ -51,10 +51,10 @@ interface RoleConfig {
 }
 
 /**
- * One row per agent. Generation-heavy crew roles run on Gemini (cheap, fast);
- * the Showrunner (creation-time, high value) + the strategist Director run on
- * Claude. The Critic AUTHORS the validation spec on Gemini; vision JUDGING of
- * that spec is done elsewhere (gemini-vision / the director).
+ * One row per agent. Every role runs on Gemini today (Anthropic was removed for
+ * cost 2026-06-12); MASTRA_DIRECTOR_MODEL / MASTRA_PRODUCER_MODEL can override.
+ * The Critic AUTHORS the validation spec; vision JUDGING of that spec is done
+ * elsewhere (gemini-vision / the director judge).
  */
 const ROLE_CONFIG: Record<AgentRole, RoleConfig> = {
   producer: {

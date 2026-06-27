@@ -88,12 +88,47 @@ export const generationScheduler = schedules.task({
       // Due if never run, or at least (interval - 1h slack for the 6h cron grain).
       if (last && Date.now() - last < interval - 3_600_000) continue;
 
+      // CHANNEL PLANNER drives the autopilot: produce the next READY planned item
+      // (its exact topic), and if it has a future slot date the video native-
+      // publishes then (scheduled-mode channels). No plan → fresh pick + cadence,
+      // unchanged.
+      let publishAtMs: number | undefined;
+      let plannedTopic: string | undefined;
+      let plannedItemId: Id<"contentPlan"> | undefined;
+      try {
+        const plan = (await convex.query(api.contentPlan.listPlan, {
+          ownerId: owner,
+          channelId: ch._id,
+        })) as { _id: Id<"contentPlan">; status?: string; topic?: string; scheduledAt?: number }[];
+        const next = plan.find((p) => p.status === "ready");
+        if (next) {
+          plannedTopic = next.topic;
+          plannedItemId = next._id;
+          if (typeof next.scheduledAt === "number" && next.scheduledAt > Date.now()) publishAtMs = next.scheduledAt;
+        }
+      } catch {
+        /* no plan → fresh pick, cadence-only */
+      }
+
       const runId = await convex.mutation(api.runs.createRun, {
         ownerId: owner,
         channelId: ch._id,
       });
       // concurrencyKey: one render at a time PER CHANNEL; channels in parallel.
-      await tasks.trigger("run-pipeline", { channelId: ch._id, runId }, { concurrencyKey: String(ch._id) });
+      await tasks.trigger(
+        "run-pipeline",
+        { channelId: ch._id, runId, publishAtMs, plannedTopic },
+        { concurrencyKey: String(ch._id) },
+      );
+      // Mark the planned item consumed (no run is in progress here — checked above)
+      // so the next tick advances to the following slot instead of repeating it.
+      if (plannedItemId) {
+        try {
+          await convex.mutation(api.contentPlan.setGenerated, { id: plannedItemId, status: "used" });
+        } catch (e) {
+          console.log(`[scheduler] ${ch.name}: failed to mark planned item used: ${e instanceof Error ? e.message : e}`);
+        }
+      }
       triggered++;
       console.log(`[scheduler] triggered run for "${ch.name}" (cadence=${ch.identity?.cadence ?? "weekly"})`);
     }

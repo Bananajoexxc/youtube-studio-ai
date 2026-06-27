@@ -9,6 +9,7 @@
  * extension) so bundle() can read the entry at runtime.
  */
 import path from "node:path";
+import type { QuizProps } from "@/remotion/quizTypes";
 
 let serveUrlCache: string | null = null;
 
@@ -19,6 +20,19 @@ async function getServeUrl(): Promise<string> {
     entryPoint: path.join(process.cwd(), "src/remotion/index.ts"),
   });
   return serveUrlCache;
+}
+
+// Isolated bundle for the Quiz module (quizEntry.ts registers only the Quiz
+// composition) so quiz renders don't drag in sibling comps' deps. Cached
+// separately from the shared serveUrl.
+let quizServeUrlCache: string | null = null;
+async function getQuizServeUrl(): Promise<string> {
+  if (quizServeUrlCache) return quizServeUrlCache;
+  const { bundle } = await import("@remotion/bundler");
+  quizServeUrlCache = await bundle({
+    entryPoint: path.join(process.cwd(), "src/remotion/quizEntry.ts"),
+  });
+  return quizServeUrlCache;
 }
 
 export async function renderTitleCard(args: {
@@ -85,6 +99,167 @@ export async function renderTitleCard(args: {
     chromiumOptions: { gl: "angle" },
   });
   return args.outPath;
+}
+
+/**
+ * Render the DOCUMOTION timeline (documentary-collage shot kit) to an opaque
+ * H.264 body. Shot specs carry data-URI assets; duration comes from the sum of
+ * shot durations (calculateMetadata). Audio is muxed afterwards by the engine.
+ */
+export interface DocuRenderProps {
+  shots: unknown[];
+  width?: number;
+  height?: number;
+  theme?: unknown;
+  fontCss?: string;
+  fontProbe?: [string, string, string];
+}
+
+function docuInputProps(args: DocuRenderProps) {
+  return {
+    shots: args.shots,
+    width: args.width ?? 1920,
+    height: args.height ?? 1080,
+    ...(args.theme ? { theme: args.theme } : {}),
+    ...(args.fontCss ? { fontCss: args.fontCss } : {}),
+    ...(args.fontProbe ? { fontProbe: args.fontProbe } : {}),
+  };
+}
+
+export async function renderDocuMotion(args: DocuRenderProps & {
+  outPath: string;
+  /** Renderer parallelism (defaults to Remotion's choice). */
+  concurrency?: number;
+  log?: (msg: string) => void;
+}): Promise<string> {
+  const { selectComposition, renderMedia, ensureBrowser } = await import(
+    "@remotion/renderer"
+  );
+  await ensureBrowser();
+  const serveUrl = await getServeUrl();
+  const inputProps = docuInputProps(args);
+  const composition = await selectComposition({ serveUrl, id: "DocuMotion", inputProps });
+  let lastPct = -10;
+  await renderMedia({
+    serveUrl,
+    composition,
+    inputProps,
+    codec: "h264",
+    outputLocation: args.outPath,
+    chromiumOptions: { gl: "angle" },
+    ...(args.concurrency ? { concurrency: args.concurrency } : {}),
+    onProgress: ({ progress }) => {
+      const pct = Math.round(progress * 100);
+      if (pct >= lastPct + 10) {
+        lastPct = pct;
+        args.log?.(`documotion render ${pct}%`);
+      }
+    },
+  });
+  return args.outPath;
+}
+
+/**
+ * Render single STILLS at given absolute frame numbers — the fast verifier
+ * path (8 stills in seconds vs a full ~1800-frame draft video). The
+ * composition spans the whole timeline so any frame index is valid.
+ */
+export async function renderDocuStills(args: DocuRenderProps & {
+  frames: number[];
+  outPaths: string[];
+  log?: (msg: string) => void;
+}): Promise<string[]> {
+  const { selectComposition, renderStill, ensureBrowser } = await import("@remotion/renderer");
+  await ensureBrowser();
+  const serveUrl = await getServeUrl();
+  const inputProps = docuInputProps(args);
+  const composition = await selectComposition({ serveUrl, id: "DocuMotion", inputProps });
+  const out: string[] = [];
+  for (let i = 0; i < args.frames.length; i++) {
+    await renderStill({
+      serveUrl,
+      composition: { ...composition, width: args.width ?? 960, height: args.height ?? 540 },
+      inputProps,
+      frame: Math.max(0, Math.min(composition.durationInFrames - 1, args.frames[i])),
+      output: args.outPaths[i],
+      imageFormat: "jpeg",
+      jpegQuality: 80,
+      chromiumOptions: { gl: "angle" },
+    });
+    out.push(args.outPaths[i]);
+  }
+  args.log?.(`documotion stills: ${out.length} rendered`);
+  return out;
+}
+
+/**
+ * Render the QUIZ composition (flag-quiz golden module) to an opaque H.264.
+ * Props come from src/lib/quizcraft.ts `buildQuiz()`; duration is driven by the
+ * composition's calculateMetadata. Audio (music bed + SFX) is muxed afterwards
+ * by the pipeline from the quizcraft manifest.
+ */
+export async function renderQuiz(args: {
+  props: QuizProps;
+  outPath: string;
+  concurrency?: number;
+  log?: (msg: string) => void;
+}): Promise<string> {
+  const { selectComposition, renderMedia, ensureBrowser } = await import("@remotion/renderer");
+  await ensureBrowser();
+  const serveUrl = await getQuizServeUrl();
+  const composition = await selectComposition({ serveUrl, id: "Quiz", inputProps: args.props });
+  let lastPct = -10;
+  await renderMedia({
+    serveUrl,
+    composition,
+    inputProps: args.props,
+    codec: "h264",
+    outputLocation: args.outPath,
+    chromiumOptions: { gl: "angle" },
+    ...(args.concurrency ? { concurrency: args.concurrency } : {}),
+    onProgress: ({ progress }) => {
+      const pct = Math.round(progress * 100);
+      if (pct >= lastPct + 10) {
+        lastPct = pct;
+        args.log?.(`quiz render ${pct}%`);
+      }
+    },
+  });
+  return args.outPath;
+}
+
+/**
+ * Render single Quiz STILLS at given absolute frames — the fast cloud verifier
+ * (a few stills in seconds vs the full multi-minute render).
+ */
+export async function renderQuizStills(args: {
+  props: QuizProps;
+  frames: number[];
+  outPaths: string[];
+  width?: number;
+  height?: number;
+  log?: (msg: string) => void;
+}): Promise<string[]> {
+  const { selectComposition, renderStill, ensureBrowser } = await import("@remotion/renderer");
+  await ensureBrowser();
+  const serveUrl = await getQuizServeUrl();
+  const composition = await selectComposition({ serveUrl, id: "Quiz", inputProps: args.props });
+  const out: string[] = [];
+  for (let i = 0; i < args.frames.length; i++) {
+    await renderStill({
+      serveUrl,
+      composition: { ...composition, width: args.width ?? 1920, height: args.height ?? 1080 },
+      inputProps: args.props,
+      frame: Math.max(0, Math.min(composition.durationInFrames - 1, args.frames[i])),
+      output: args.outPaths[i],
+      imageFormat: "jpeg",
+      jpegQuality: 84,
+      chromiumOptions: { gl: "angle" },
+    });
+    out.push(args.outPaths[i]);
+  }
+  args.log?.(`quiz stills: ${out.length} rendered`);
+  return out;
 }
 
 /**

@@ -780,17 +780,21 @@ export const music: Block = {
     // floor); the Composer's per-video brief carries THIS video's emotional
     // arc. DNA-only made every video's score near-identical — the staleness
     // the composer crew existed to prevent.
-    const arcNote = composerPrompt?.trim()
-      ? ` This video's emotional direction: ${composerPrompt.trim().slice(0, 220)}`
-      : "";
+    // DNA CONSTRAINS, composer FILLS WITHIN: the DNA locks the channel's sonic
+    // identity (genre/instrumentation/BPM band/negatives); the Composer's per-video
+    // brief shapes THIS video's mood arc + dynamics inside it. Not a truncated
+    // afterthought (the old 220-char clip) and not a silent override — a layered merge.
+    const arc = composerPrompt?.trim();
     const prompt =
-      (dnaPrompt && dnaPrompt.trim() ? `${dnaPrompt.trim()}${arcNote}` : "") ||
-      (composerPrompt && composerPrompt.trim()) ||
+      (dnaPrompt && dnaPrompt.trim()
+        ? (arc ? `${dnaPrompt.trim()}\nKeep that locked channel sound, but shape THIS video to: ${arc}` : dnaPrompt.trim())
+        : "") ||
+      arc ||
       (ctx.params.prompt as string) ||
       `warm cozy lofi hip-hop instrumental to study/relax to, evoking "${topic}". ` +
       `mellow Rhodes piano, soft boom-bap drums, gentle bass, vinyl crackle, tape warmth, ` +
       `calm and nostalgic, ~72 bpm, purely instrumental, no vocals, no lyrics, loop-friendly`;
-    ctx.log(`music: prompt source = ${dnaPrompt ? (arcNote ? "style DNA + composer arc" : "style DNA") : composerPrompt ? "composer brief" : "default"}`);
+    ctx.log(`music: prompt source = ${dnaPrompt ? (arc ? "style DNA + composer arc" : "style DNA") : arc ? "composer brief" : "default"}`);
 
     // MULTI-TRACK MIX: a single looped 3-min track reads as stale on anything
     // longer than a few minutes. trackCount asks for N distinct clips that get
@@ -1057,9 +1061,17 @@ export const uploadDraft: Block = {
     if (publishMode === "public") {
       privacyStatus = "public";
     } else if (publishMode === "scheduled") {
-      const offsetH = Number(ctx.params["publishOffsetHours"] ?? 6);
-      const jitterH = Math.random() * Number(ctx.params["publishJitterHours"] ?? 4);
-      publishAt = new Date(Date.now() + (offsetH + jitterH) * 3_600_000).toISOString();
+      // Prefer the Channel Planner's exact calendar slot if one was stamped on the
+      // run (must be comfortably in the future); else drip-publish at now+offset
+      // with humanized jitter so the cadence doesn't look metronomic.
+      const planned = Number(ctx.params["publishAtMs"] ?? 0);
+      if (planned > Date.now() + 600_000) {
+        publishAt = new Date(planned).toISOString();
+      } else {
+        const offsetH = Number(ctx.params["publishOffsetHours"] ?? 6);
+        const jitterH = Math.random() * Number(ctx.params["publishJitterHours"] ?? 4);
+        publishAt = new Date(Date.now() + (offsetH + jitterH) * 3_600_000).toISOString();
+      }
     }
 
     // Per-channel YouTube token (uploads to THIS channel's own YouTube channel).

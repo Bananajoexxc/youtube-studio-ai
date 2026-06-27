@@ -493,6 +493,82 @@ export interface GoldenModule {
 
 export const GOLDEN_MODULES: GoldenModule[] = [
   {
+    key: "loreshort",
+    stage: "visual",
+    title: "Lore Short — Loreshort Engine",
+    engine:
+      "Loreshort — Gemini first-person lore script + Nano Banana art + ElevenLabs per-line TTS + image-to-video camera moves (Seedance-1-lite / LTX) + 4K Real-ESRGAN — two cost/quality lanes",
+    how:
+      "A single figure narrates history in FIRST PERSON (GoT \"Histories & Lore\" style): one Gemini-Pro call writes a paced " +
+      "narration arc plus per-beat layered-depth SCENE prompts; Nano Banana paints each beat; ElevenLabs voices each line " +
+      "separately so every shot is cut to its exact spoken length. A vision pass reads each painting and writes a motion brief " +
+      "(subject + particles + a DEPTH camera move, scaled to honest intensity), which drives image-to-video into a GENUINE 3D " +
+      "shot — real perspective and parallax, never a 2D pan. Two lanes: BUDGET (LTX-distilled + free ffmpeg 2K, ~$0.4/video) " +
+      "and PREMIUM (Seedance-1-lite 480p → Real-ESRGAN 4K, ~$1.35/video, far richer figures). A title card plays before the " +
+      "narration; ffmpeg fits each shot to its beat, dissolves, titles and grades. Self-describing (LORESHORT_MODULE contract), " +
+      "fail-proof (data-URI inputs, no nginx dependency, retries, no cross-engine fallback), fully resumable. src/lib/loreshort.ts.",
+    gates: [
+      "required inputs validated (topic / narrator / title / kicker / slug)",
+      "de-branded visuals (content-policy safe)",
+      "intensity-aware motion — depth camera leads, never forced",
+      "title card BEFORE narration",
+      "no cross-engine fallback — retry same engine or fail loud",
+      "genuine-3D camera move (not a 2D pan)",
+    ],
+    status: "golden",
+  },
+  {
+    key: "lofi",
+    stage: "visual",
+    title: "Lofi Loop — Seaside Engine",
+    engine:
+      "Lofi — Nano Banana Pro still + Gemini-Vision grounded motion prompt + Kling v3 Omni pro 2×15s seamless loop + temporal de-warble + optional Topaz 4K — a coherent Ghibli sunny-seaside world",
+    how:
+      "A single Nano Banana Pro painting (gemini-3-pro-image-preview — the standard still engine because it " +
+      "obeys negative rules like no-rain-inside; Flux is opt-in) from a coherent Ghibli seaside catalogue (beach cafe, seaside room, sunset " +
+      "pier, hillside meadow) is brought to life as an HOURS-loopable lofi video. Each scene declares ranked " +
+      "animation priorities + forbidden motion + spatial rules, and a Gemini-Vision pass writes the motion " +
+      "prompt grounded in the actual painting, so clouds, water, foliage, a calm dark-haired host and her cat " +
+      "all move while the distance stays still. The SEAMLESS loop is the 2×15s method: clip A animates freely, " +
+      "clip B animates BACK to the origin frame, so the 30s unit's last frame == first frame and a plain " +
+      "stream_loop has an invisible seam — never a crossfade or boomerang. The camera is locked twice over: a " +
+      "hard tripod-lock clause on every Kling prompt (wind moves the subjects, never the viewpoint) AND a " +
+      "motion-aware temporal de-warble that strips AI shimmer from the loop unit (seam preserved). No upscale " +
+      "is baked in — Topaz 4K is a separate optional pass on the short loop unit. A deblur title intro + lofi " +
+      "music finish it. Self-describing (LOFI_MODULE contract), fully resumable. src/lib/lofi.ts.",
+    gates: [
+      "required inputs validated (scene / channel / title / music / slug)",
+      "motion ensured — ranked priorities + forbidden + spatial, ≥5 element types",
+      "seamless 2×15s loop — last frame == first frame (no crossfade, no boomerang)",
+      "static camera locked in-prompt (wind moves subjects, not the viewpoint)",
+      "temporal de-warble removes AI camera shimmer (seam preserved)",
+      "no baked-in upscale — native res; Topaz 4K is a separate optional pass",
+    ],
+    status: "golden",
+  },
+  {
+    key: "quiz",
+    stage: "visual",
+    title: "Quiz — Quizcraft (standalone multi-type quiz engine)",
+    engine:
+      "Quizcraft — a standalone quiz-channel engine: trivia / flag-guess / music-guess → a deterministic dataset-backed answer → an isolated Remotion composition (depleting timer, answer reveal + image/poster), cloud-rendered",
+    how:
+      "One engine, three capabilities, all copyright-safe. TRIVIA asks a common-knowledge question, counts down a " +
+      "depleting timer, then reveals the answer card plus a vision-verified image. FLAG-GUESS draws from 195 CC0 flags " +
+      "on an EASY→IMPOSSIBLE ramp with a deterministic country reveal — a dataset can't hallucinate the answer. " +
+      "MUSIC-GUESS plays a film's public-domain theme behind a countdown ring, then shows the poster + title. Every " +
+      "question is answered from a dataset (never a model guess), deduped by key, and laid out by a per-capability " +
+      "timing + layout pass. Renders through an ISOLATED Remotion bundle so a quiz render can't be broken by sibling " +
+      "compositions. The proofs below are real first-try renders.",
+    gates: [
+      "deterministic dataset answer (never model-guessed)",
+      "dedupe by question key",
+      "per-capability timing + layout",
+      "isolated Remotion bundle",
+    ],
+    status: "golden",
+  },
+  {
     key: "thumbnail",
     stage: "package",
     title: "Thumbnail — Banana Engine",
@@ -504,22 +580,6 @@ export const GOLDEN_MODULES: GoldenModule[] = [
       "never covering faces, exact spelling. A vision judge scores six dimensions; one feedback retry, then " +
       "loud failure into the heal loop. ~15s and ~$0.13 per render, standalone in src/lib/banana.ts.",
     gates: ["exact-spelling textOk", "faceClear", "punch ≥ 7", "styleMatch ≥ 7", "storyMatch ≥ 7", "uiClean"],
-    status: "golden",
-  },
-  {
-    key: "quiz",
-    stage: "visual",
-    title: "Quiz — Quizcraft (standalone multi-type quiz-channel engine)",
-    engine:
-      "Quizcraft — a deterministic, capability-driven QUIZ-CHANNEL engine (Remotion). One shared timeline + cloud render + experience layer (music bed, ffmpeg SFX, particles, tactile countdown, kinetic text, wipe transitions); standalone capabilities — flag-guess · music-guess (PD-classical) · common-knowledge trivia (+image) · extensible — each just a dataset + a small module. Fully copyright-safe content.",
-    how:
-      "A self-contained quiz format engine: a shared timeline + cloud-render core plus pluggable CAPABILITIES that each supply the question data + style. FLAG-guess shows a CC0 flag and reveals the country, tiered EASY→IMPOSSIBLE behind a depleting timer; MUSIC-guess plays a soundtrack clip for N seconds behind a glowing countdown ring, then reveals the movie poster + title (audio composited natively via Remotion <Audio> with a fade at the reveal). Answers are DETERMINISTIC — pulled from a bundled dataset (countries / films) and deduped by key — so there is nothing to hallucinate (the reference flag video even repeats Armenia & Austria; a dataset build can't). Renders 16:9 in the Trigger image to R2 via an ISOLATED Remotion bundle (immune to sibling comps). A new quiz type = a new capability against the same engine + composition.",
-    gates: [
-      "deterministic dataset answer (no LLM in the answer path)",
-      "dedupe by key",
-      "per-capability timing + layout spec",
-      "isolated Remotion bundle",
-    ],
     status: "golden",
   },
   {
@@ -541,48 +601,31 @@ export const GOLDEN_MODULES: GoldenModule[] = [
     status: "golden",
   },
   {
-    key: "channel-planner",
-    stage: "plan",
-    title: "Channel Planner — schedule · topics · follow-ups",
-    engine: "Deterministic forward planner (cadence → slots) + hero/hub/help balancer + outlier follow-up engine",
-    how:
-      "The layer ABOVE the pipeline: it lays down a dated calendar from the channel's cadence, balances each " +
-      "slot to a hero/hub/help + content-pillar mix, and turns past WINNERS into follow-ups — an outlier " +
-      "engine scores views ÷ the channel's rolling baseline, and a cluster of similar hits confirms a format " +
-      "to seriesize. Topicraft fills the fresh slots; the autopilot then PRODUCES the planned topics in order " +
-      "and native-publishes each at its slot date. Deterministic where it must be (slots, balance, outlier " +
-      "math); the LLM only decides which topic + whether a winner earns a sequel.",
-    gates: ["deterministic slots + 10/30/60 mix", "outlier ÷ rolling baseline, cluster-gated", "no-repeat vs done + planned", "autopilot consumes the plan in order"],
-    status: "golden",
-  },
-  {
-    key: "originality",
-    stage: "verify",
-    title: "Originality Gate — near-duplicate guard",
-    engine: "MinHash script fingerprint + per-channel ledger (R2)",
-    how:
-      "The monetization-safety check against YouTube's 2025 inauthentic-content policy. Each video's script " +
-      "becomes a compact 64-int MinHash fingerprint stored in a per-channel ledger; at QA the new script is " +
-      "compared to recent uploads and the worst similarity (scriptDupMax) is a deterministic metric the Critic " +
-      "blocks at ≥0.75. It cleanly separates a TEMPLATED re-upload (0.78) from a genuine rewrite of the same " +
-      "topic (0.00) — exactly the policy's distinction; the MinHash estimate tracks exact Jaccard to ±0.04.",
-    gates: ["scriptDupMax block ≥ 0.75", "MinHash within ±0.04 of exact Jaccard", "genuine rewrites pass (<0.3)", "per-channel fingerprint ledger"],
-    status: "golden",
-  },
-  {
     key: "show-bible",
     stage: "brief",
     title: "Show Bible + Crew",
-    engine: "Showrunner + a gated 5-role crew (director / DP / editor / composer / critic), each draft→judge→retry",
+    engine:
+      "Standalone Crew module — crew as DATA: a declarative role registry (director / cinematographer / editor / composer / critic) + a pure resolveCrew over the channel's Show Bible (authored doctrines) + a CustomizationSurface (role toggles + 6 style presets). Critic authors the ValidationSpec the verify stage enforces",
     how:
-      "The Show Bible distills the channel's frozen Style DNA into working doctrine; five per-video crew " +
-      "briefs each go draft → critic-judge ≥7 → one feedback retry (the FilmAgent loop). The DIRECTOR commits " +
-      "a non-obvious angle + open-loop + re-hook'd beat map; the CINEMATOGRAPHER locks a grade-as-signature " +
-      "(family-aware, anti-slop); the EDITOR sets pace×audience cut cadence (capped, burst/calm); the COMPOSER " +
-      "fills a mood arc WITHIN the DNA's locked sound; the CRITIC authors the ValidationSpec verify enforces. " +
-      "Every brief now reaches a real consumer — no orphaned outputs, no silent skips.",
-    gates: ["each brief judge-gated ≥7 + one retry", "DNA constrains, briefs fill within", "every output wired to a consumer", "crew throws on missing inputs"],
-    status: "golden",
+      "The Show Bible distills the channel's frozen Style-DNA into per-role doctrine; the leveled-up Crew module " +
+      "turns the crew into DATA. resolveCrew (pure, no LLM) reads which roles are ACTIVE for the channel (not every " +
+      "channel needs every role — shorts drop the DP, meditation is composer-led, lofi runs director+composer only) " +
+      "+ each active role's authored doctrine, via the CustomizationSurface (preset + per-channel overrides on " +
+      "moduleConfig['show-bible']) — one resolver, ZERO per-role code branches. A role active without an authored " +
+      "doctrine surfaces a typed warning (never a silent generic brief); the critic's doctrine becomes the " +
+      "ValidationSpec verify enforces, and marketAwareCritic judges vs scraped real competitors. Standalone + " +
+      "unit-tested; reuses VIDEO_CREW_ROLES + ShowBible (src/lib/crew, registered in MODULE_REGISTRY) so the " +
+      "Architect/Director compose the crew straight from the card.",
+    gates: [
+      "crew is data (no per-role code branches)",
+      "opt-in roles (resolveCrew never assumes a fixed crew)",
+      "no silent gaps (role w/o doctrine → typed warning)",
+      "critic doctrine → verify ValidationSpec",
+      "per-account (preset + overrides) configurable",
+    ],
+    // Active while crew is leveled up member-by-member into wired sub-modules (Editor done →
+    // Assembly; director/dp/composer/critic + dead-loop closures to follow). Re-golden when complete.
+    status: "active",
   },
   {
     key: "script",
@@ -712,23 +755,22 @@ export const GOLDEN_MODULES: GoldenModule[] = [
     stage: "visual",
     title: "Motivation Speech — Speechcraft",
     engine:
-      "Speechcraft — real public speeches → Whisper word-alignment → best-segment plan → a self-contained Remotion vintage-broadcast composition (desaturated + film-grain + scanlines + vignette, word-synced karaoke captions, segment channel bug). Isolated bundle (speechEntry → MotivationalSpeech), cloud-rendered.",
+      "Speechcraft — real public speeches → word-level transcript → best-segment plan → a self-contained Remotion vintage-broadcast composition (VintageFilter grain/scanlines/desaturation + KaraokeCaptions word-sync + ChannelBug segment marker + MotionCues), with a letterboxed CinematicSpeech variant, cloud-rendered",
     how:
-      "The \"Motivation Lesson\" repost engine. Real speech footage (proof: the Steve Jobs 2005 Stanford " +
-      "commencement) is cut to its strongest segments and wrapped in a vintage broadcast frame — desaturated, " +
-      "blue-tinted, film-grained, scanlined, vignetted — with word-by-word KARAOKE captions that highlight each " +
-      "word exactly as it is spoken (Whisper word-level alignment), a top-right segment 'channel bug' (n/total + " +
-      "speaker label + progress), an intro lower-third, and an overall progress bar. Fully data-driven from a typed " +
-      "plan (speechTypes.ts: words + segments in ms) so the source → transcribe → segment-plan stages are " +
-      "pluggable and deterministic — nothing per-frame is hallucinated. Renders through an ISOLATED Remotion " +
-      "bundle (speechEntry.ts → the MotivationalSpeech composition), immune to sibling-composition deps, the same " +
-      "discipline as the Quiz module. Productionizing serverlessly on Trigger (yt-dlp source + Groq whisper-large-v3 " +
-      "alignment + a best-segment LLM) is the next layer over this verified core.",
+      "The motivational-speech repost look: real speech footage is wrapped in a vintage broadcast frame — " +
+      "desaturated, blue-tinted, film-grained, vignetted — with a top-right segment 'channel bug' (n/total + " +
+      "progress ring), word-by-word captions that snap in exactly when each word is spoken, and motion graphics " +
+      "(animated underlines, spike line-graphs, icon pops, pixelated step-boxes, lower-thirds, VHS glitch cuts) " +
+      "that mount ONLY within their [start,end] window so each stays on screen for exactly as long as it is " +
+      "script-relevant. Driven by a typed contract — words + segments + an LLM cue-track — so the source/" +
+      "transcribe/cue-gen stages plug in later with zero rework. One opaque H.264 render via " +
+      "src/lib/remotionRender.ts (renderMotivationalSpeech) into both a full-frame MotivationalSpeech look and a " +
+      "letterboxed CinematicSpeech variant. Proof: the Steve Jobs 2005 Stanford commencement, motivation-edited.",
     gates: [
-      "caption highlight synced to Whisper word timings",
+      "caption highlight synced to word-level timings",
       "segment channel bug matches plan boundaries",
       "deterministic from a typed plan (no per-frame LLM)",
-      "isolated Remotion bundle",
+      "cues clamped to their [start,end] window",
     ],
     status: "golden",
   },
@@ -758,15 +800,29 @@ export const GOLDEN_MODULES: GoldenModule[] = [
   {
     key: "assemble",
     stage: "build",
-    title: "Assembly",
-    engine: "Remotion timeline + ffmpeg broadcast mix (sidechain duck + EBU R128 master)",
+    title: "Assembly — EDL Engine",
+    engine:
+      "Standalone Assembly module — a typed Timeline/EDL (planTimeline, the brain) rendered deterministically (renderTimeline over the ffmpeg primitives, the hands), per-account via a CustomizationSurface (10 knobs · 6 style presets), idempotent + heal-aware",
     how:
-      "The cut sheet drives assembly: per-section footage, inserts and captions on one timeline over a " +
-      "BROADCAST audio mix — the narration sidechain-ducks the music (real ducking that breathes in the " +
-      "pauses, depth from the composer's duckDb) and the whole mix is EBU R128 mastered to YouTube's " +
-      "-14 LUFS / -1 dBTP. Then a hard length gate against the niche target and a black-segment guard.",
-    gates: ["sidechain music duck (breathes in pauses)", "EBU R128 master -14 LUFS / -1 dBTP", "length_check", "black-segment guard"],
-    status: "active",
+      "Assembly is split BRAIN from HANDS. planTimeline emits a pure, inspectable, hashable Timeline (segments + " +
+      "ducked audio + overlays + length band + a declared heal checkpoint); renderTimeline executes it over the " +
+      "ffmpeg primitives with VALIDATE-BEFORE-SPEND (length band, footage coverage, overlay windows — fail loud, " +
+      "never render an off-length/dead-air cut), CONTENT-ADDRESSED IDEMPOTENCY (a retry re-uses cached output, never " +
+      "double-renders), HEAL from the declared checkpoint (not a regex on hints), and NO SILENT SKIPS (a dropped " +
+      "card/overlay is a typed warning the verify stage gates on). Every style choice — cut energy, aspect, intro/" +
+      "outro, music-duck profile, captions on/off, vertical reframe — comes from the channel's CustomizationSurface: " +
+      "one preset (documentary / essay / hype / shorts / meditation / lofi) configures the whole module, and the " +
+      "'essay' preset reproduces the legacy renderer EXACTLY (parity). One model serves narrated AND lofi. Standalone " +
+      "+ unit-tested (6 suites) with a real ffmpeg smoke render proving the body/compose/caption path; the module " +
+      "guides the Architect/Director (src/lib/assembly, registered in MODULE_REGISTRY).",
+    gates: [
+      "validate-before-spend (length band · coverage · overlay windows)",
+      "content-addressed idempotency (no double-render)",
+      "heal from a declared checkpoint (no regex)",
+      "no silent skips (dropped overlays → typed warnings)",
+      "'essay' preset == legacy renderer (parity)",
+    ],
+    status: "golden",
   },
   {
     key: "metadata",
@@ -788,14 +844,12 @@ export const GOLDEN_MODULES: GoldenModule[] = [
     key: "verify",
     stage: "verify",
     title: "Verify + Heal",
-    engine: "qa_visual deterministic media QA + critic ValidationSpec + originality + self-heal loop",
+    engine: "Per-artifact qa_visual + critic ValidationSpec + self-heal loop",
     how:
-      "The critic's ValidationSpec is enforced on DETERMINISTIC metrics from the rendered video: one ffmpeg " +
-      "pass flags black / frozen / silent frames + loudness + true-peak clipping, and a MinHash near-duplicate " +
-      "check (scriptDupMax) blocks templated re-uploads. Artifacts are vision-checked (the thumbnail at real " +
-      "168px browse size vs scraped competitors). Deterministic block-failures stop the ship; failures route " +
-      "through the heal loop with defect hints instead of shipping degraded output.",
-    gates: ["black / frozen / silent + clipping (deterministic block)", "near-duplicate scriptDupMax block", "ValidationSpec + mobile-size legibility", "self-heal on failure"],
+      "Every artifact is vision-checked — the thumbnail at real 168px browse size against scraped top " +
+      "competitors — and the critic's ValidationSpec is enforced. Failures route back through the heal " +
+      "loop with defect hints instead of shipping degraded output.",
+    gates: ["ValidationSpec", "mobile-size legibility", "reference comparison"],
     status: "active",
   },
   {
@@ -815,6 +869,23 @@ export const GOLDEN_MODULES: GoldenModule[] = [
     status: "golden",
   },
   {
+    key: "comic",
+    stage: "visual",
+    title: "Comic — Motion-Comic 3D Engine",
+    engine: "motionComic — a narrated comic that DRAWS ITSELF OUT IN 3D: Gemini story → Nano-Banana character-consistent panels at each tile's aspect → ElevenLabs multi-voice → vision letterer → Three.js comic-page render. ZERO render credits.",
+    how:
+      "A standalone engine (src/lib/motionComic.ts + the mc3d render path). Gemini-Pro writes a tight story; each panel renders " +
+      "image-to-image from per-character MODEL SHEETS at the EXACT aspect ratio of the page tile it will occupy — so heads are " +
+      "never cropped — composed with reserved caption space. ElevenLabs voices every line; a vision letterer derives each " +
+      "speaker's mouth from a TIGHT face box (never a guessed point on a held gun or hand). A Three.js scene then tours an open " +
+      "comic page with a real 3D camera — top-down establish, zoom into each empty panel, the HAND draws it in (the scribe " +
+      "pixel-reveal ported to a GPU order-map shader), speech bubbles pop on cue, the page TURNS to a fresh sheet — rendered " +
+      "headless and muxed with the voices + a Suno score. Bubbles are placed by HARD face-exclusion + adaptive sizing with an " +
+      "elegant slim tail that stops at the face edge. No video model = $0 render credits.",
+    gates: ["per-panel geometric check: bubble face_overlap = 0 (faces are a hard constraint)", "adaptive bubble sizing until it fits a face-free gap (clear_fit)", "elegant tail stops at the face edge — never crosses the face", "panels generated at the exact tile aspect — no cropped heads", "vision letterer scores clear / tail / proximity / legibility per bubble", "character consistency via model-sheet image-to-image"],
+    status: "golden",
+  },
+  {
     key: "ship",
     stage: "ship",
     title: "Ship",
@@ -824,6 +895,43 @@ export const GOLDEN_MODULES: GoldenModule[] = [
       "Bundles emit for multilang reuse, crossposting is one API key away, and Telegram carries budget " +
       "alerts and completion notifications.",
     gates: ["PRIVATE-first safety", "budget alert"],
+    status: "active",
+  },
+  {
+    key: "channel-planner",
+    stage: "plan",
+    title: "Channel Planner",
+    engine: "plan-week-ahead Trigger task → contentPlan board (topic + thumbnail + description) + scheduled native-publish",
+    how:
+      "Pre-builds the next N videos for a channel — each item's topic, thumbnail and description staged into the " +
+      "contentPlan board with a generating → ready → used lifecycle. A pinned scheduledAt becomes the video's native " +
+      "YouTube publish date, so scheduled-mode channels release on a fixed calendar. The autopilot scheduler consumes " +
+      "the next READY item — its exact topic — instead of picking fresh each run.",
+    gates: [
+      "topic + thumbnail + description pre-built per slot",
+      "scheduledAt = native publish date",
+      "status lifecycle (generating → ready → used)",
+      "scheduler consumes next ready item",
+    ],
+    status: "active",
+  },
+  {
+    key: "shorts",
+    stage: "visual",
+    title: "Shorts (vertical)",
+    engine: "9:16 short-form archetype (template D) + shorts_cuts assembly + long-form → Short repurposer",
+    how:
+      "A dedicated vertical archetype: a sub-50s shorts-style script, hook_craft, the originality + compliance gates, " +
+      "then narration and 9:16 footage / entity imagery assembled at a frenetic ~4s cadence with word-level karaoke " +
+      "captions and no chapter cards. A separate repurposer can cut the hook window of any long-form into a 9:16 Short " +
+      "and upload it PRIVATE alongside (default OFF). The whole vertical surface — aspect, subject reframe, caption " +
+      "emphasis — is one assembly preset.",
+    gates: [
+      "9:16 throughout (footage + imagery + assembly)",
+      "originality + compliance gated",
+      "word-level karaoke captions",
+      "PENDING golden: validated proof render + verified subject-reframe",
+    ],
     status: "active",
   },
 ];

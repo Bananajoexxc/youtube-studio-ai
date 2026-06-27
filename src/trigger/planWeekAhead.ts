@@ -14,6 +14,8 @@ import { bootstrapSecrets } from "@/lib/bootstrap";
 import { channelPrefix, putObject } from "@/lib/storage";
 import { geminiJson, hasGeminiKey } from "@/lib/gemini";
 import { optimizeTopics } from "@/lib/topicOptimizer";
+import { planChannel, type Cadence } from "@/lib/channelPlanner";
+import { loadLedger } from "@/lib/performance";
 import { buildThumbBrief, bananaThumbnail, hasBanana } from "@/lib/banana";
 import {
   resolveThumbnailStyle,
@@ -56,29 +58,71 @@ export const planWeekAheadTask = task({
       resolveThumbnailStyle((channel as { template?: string }).template);
     log(`thumbnail style source: ${style.label === "Style DNA" ? "Style DNA" : `template preset (${style.label})`}`);
 
-    // 1) fresh topics via the reusable optimizer (competitor + analytics + SEO +
-    // done-topics, all within channel identity). Avoids the current plan too.
+    // 1) PLAN the upcoming slots: the Channel Planner lays down a deterministic
+    // schedule (cadence → calendar dates), a hero/hub/help + pillar mix, and
+    // performance-driven FOLLOW-UPS of past winners (sequels/seriesize). Then the
+    // reusable optimizer fills only the FRESH slots (competitor + analytics + SEO +
+    // done-topics, within channel identity), avoiding the current plan.
+    const keyPrefix = channelPrefix(ownerId, channel.slug);
     const existing = await convex.query(api.contentPlan.listPlan, { ownerId, channelId });
-    const optimized = await optimizeTopics({
-      convex,
-      ownerId,
-      channelId,
-      keyPrefix: channelPrefix(ownerId, channel.slug),
-      count,
-      identity: {
-        niche,
-        persona,
-        topicPool: channel.identity?.topicPool,
-        bannedWords: channel.identity?.bannedWords,
-        requiredCallbacks: channel.identity?.requiredCallbacks,
-      },
-      alsoAvoid: existing.map((r) => r.topic),
-      log,
+    const ledger = await loadLedger(keyPrefix).catch(() => []);
+    const cadence = (channel.schedule?.frequency ?? channel.identity?.cadence ?? "weekly") as Cadence;
+    const pool = channel.identity?.topicPool ?? [];
+    const plan = planChannel({
+      cadence,
+      fromMs: Date.now(),
+      horizon: count,
+      ledger,
+      followupQuota: Math.max(1, Math.floor(count / 4)),
+      pillars: (channel as { pillars?: { name: string; weight: number }[] }).pillars?.length
+        ? (channel as { pillars: { name: string; weight: number }[] }).pillars
+        : pool.slice(0, 5).map((name) => ({ name, weight: 1 })),
     });
-    const topics = optimized.map((o) => o.topic);
-    if (topics.length === 0) throw new Error("plan-week-ahead: no topics");
+    const freshCount = plan.slots.filter((s) => s.source === "fresh").length;
+    const optimized = freshCount
+      ? await optimizeTopics({
+          convex,
+          ownerId,
+          channelId,
+          keyPrefix,
+          count: freshCount,
+          identity: {
+            niche,
+            persona,
+            topicPool: channel.identity?.topicPool,
+            bannedWords: channel.identity?.bannedWords,
+            requiredCallbacks: channel.identity?.requiredCallbacks,
+          },
+          alsoAvoid: existing.map((r) => r.topic),
+          log,
+        })
+      : [];
+    const freshTopics = optimized.map((o) => o.topic);
+    let fi = 0;
+    const planned = plan.slots
+      .map((s) => ({
+        topic: s.source === "fresh" ? freshTopics[fi++] : (s.topic ?? s.seed),
+        date: s.date,
+        source: s.source,
+      }))
+      .filter((p): p is { topic: string; date: number; source: typeof p.source } => Boolean(p.topic));
+    if (planned.length === 0) throw new Error("plan-week-ahead: no topics");
+    const topics = planned.map((p) => p.topic);
+    log(
+      `planned ${topics.length} slots — ${planned.filter((p) => p.source === "followup").length} follow-up, ` +
+        `${planned.filter((p) => p.source === "series").length} series, ${freshTopics.length} fresh`,
+    );
 
     const ids = await convex.mutation(api.contentPlan.addItems, { ownerId, channelId, topics });
+    // Stamp the deterministic calendar date on each planned item.
+    await Promise.all(
+      ids.map((id, i) =>
+        convex.mutation(api.contentPlan.setScheduledAt, {
+          id: id as Id<"contentPlan">,
+          scheduledAt: planned[i]?.date ?? null,
+        }),
+      ),
+    );
 
     const dir = join(tmpdir(), `plan_${channelId}_${ids.length}`);
     mkdirSync(dir, { recursive: true });
